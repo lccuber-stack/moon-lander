@@ -1,0 +1,4376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Moon Lander" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#060913" />
+  <title>Moon Lander</title>
+  <!-- Dynamic PWA icons injected via Canvas on startup -->
+  <link id="dynamic-favicon" rel="icon" type="image/png" href="" />
+  <link id="dynamic-apple-icon" rel="apple-touch-icon" href="" />
+  <style>
+    :root {
+      --bg-deep: #060913;
+      --bg-panel: rgba(11, 17, 32, 0.88);
+      --bg-card: rgba(18, 28, 50, 0.82);
+      --border-subtle: rgba(148, 184, 255, 0.18);
+      --border-bright: rgba(56, 189, 248, 0.48);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent-cyan: #38bdf8;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --accent-violet: #8b5cf6;
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sal: env(safe-area-inset-left, 0px);
+      --sar: env(safe-area-inset-right, 0px);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      touch-action: none;
+      overscroll-behavior: none;
+      position: fixed;
+      inset: 0;
+    }
+
+    /* Fullscreen Game Canvas */
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* HUD Layer (Active Gameplay Only) */
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      padding: calc(var(--sat) + 10px) calc(var(--sar) + 12px) 8px calc(var(--sal) + 12px);
+      display: none;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    #hud.visible {
+      display: flex;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: rgba(8, 13, 25, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-label {
+      color: var(--text-muted);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .hud-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .hud-timer-val {
+      color: #38bdf8;
+      min-width: 54px;
+    }
+
+    .fuel-bar-wrap {
+      width: 64px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .fuel-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--accent-cyan), #60a5fa);
+      border-radius: 99px;
+      transition: width 0.08s linear, background-color 0.2s;
+    }
+
+    .fuel-bar-fill.low {
+      background: linear-gradient(90deg, var(--accent-rose), var(--accent-amber));
+    }
+
+    .telemetry-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 8px var(--accent-emerald);
+      flex-shrink: 0;
+    }
+
+    .telemetry-dot.warn {
+      background: var(--accent-amber);
+      box-shadow: 0 0 8px var(--accent-amber);
+    }
+
+    .telemetry-dot.danger {
+      background: var(--accent-rose);
+      box-shadow: 0 0 8px var(--accent-rose);
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: rgba(8, 13, 25, 0.85);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(15, 25, 45, 0.95);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .icon-btn svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Touch Controls Layer */
+    #touch-controls {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 25;
+      padding: 12px calc(var(--sar) + 16px) calc(var(--sab) + 18px) calc(var(--sal) + 16px);
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    #touch-controls.visible {
+      display: flex;
+    }
+
+    .touch-cluster {
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 20px;
+      background: rgba(11, 18, 34, 0.65);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(148, 184, 255, 0.28);
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      touch-action: none;
+      transition: transform 0.08s ease, background 0.08s ease, border-color 0.08s ease;
+    }
+
+    .touch-btn.thrust-btn {
+      width: 84px;
+      height: 84px;
+      border-radius: 24px;
+      border-color: rgba(56, 189, 248, 0.48);
+      background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.22), rgba(11, 18, 34, 0.72));
+    }
+
+    .touch-btn.active {
+      transform: scale(0.93);
+      border-color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.34);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.45);
+      color: #ffffff;
+    }
+
+    .touch-btn.thrust-btn.active {
+      border-color: #fbbf24;
+      background: radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.45), rgba(244, 63, 94, 0.32));
+      box-shadow: 0 0 28px rgba(251, 191, 36, 0.55);
+    }
+
+    .touch-btn svg {
+      width: 26px;
+      height: 26px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Overlay Screens */
+    #ui-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: calc(var(--sat) + 12px) calc(var(--sar) + 12px) calc(var(--sab) + 12px) calc(var(--sal) + 12px);
+      background: rgba(4, 7, 16, 0.68);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+
+    #ui-overlay.visible {
+      display: flex;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 620px;
+      max-height: calc(100dvh - var(--sat) - var(--sab) - 24px);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 24px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: panelIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes panelIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .panel-header {
+      padding: 16px 18px 13px;
+      border-bottom: 1px solid rgba(148, 184, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .panel-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .panel-title-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(99, 102, 241, 0.22));
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .panel-title {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, #ffffff 0%, #93c5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .panel-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .panel-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Hero Title Styling */
+    .hero-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 4px 0 2px;
+      position: relative;
+    }
+
+    .hero-emblem {
+      width: 58px;
+      height: 58px;
+      border-radius: 18px;
+      background: radial-gradient(circle at 30% 25%, rgba(56, 189, 248, 0.32), rgba(15, 23, 42, 0.9));
+      border: 1.5px solid rgba(56, 189, 248, 0.5);
+      box-shadow: 0 10px 28px rgba(56, 189, 248, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 8px;
+      animation: floatEmblem 3.2s ease-in-out infinite;
+    }
+
+    @keyframes floatEmblem {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 99px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: var(--accent-cyan);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .hero-title {
+      font-size: clamp(28px, 7.2vw, 42px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      line-height: 1.05;
+      background: linear-gradient(180deg, #ffffff 18%, #7dd3fc 62%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 6px 22px rgba(56, 189, 248, 0.32));
+    }
+
+    .hero-tagline {
+      color: var(--text-muted);
+      font-size: 12.5px;
+      margin-top: 5px;
+    }
+
+    /* Selected Mission Preview Banner on Home Menu */
+    .selected-mission-banner {
+      background: linear-gradient(135deg, rgba(18, 28, 52, 0.92), rgba(12, 20, 38, 0.95));
+      border: 1.5px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .selected-mission-banner:hover {
+      border-color: var(--accent-cyan);
+      transform: translateY(-1px);
+    }
+
+    .banner-thumb-wrap {
+      width: 96px;
+      height: 58px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 184, 255, 0.25);
+      flex-shrink: 0;
+      background: #060913;
+    }
+
+    .banner-thumb-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Buttons with SVG Graphics */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+      text-decoration: none;
+      min-height: 44px;
+    }
+
+    .btn svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      box-shadow: 0 8px 26px rgba(14, 165, 233, 0.52);
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+
+    .btn-amber {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .btn-secondary {
+      background: rgba(26, 37, 63, 0.85);
+      color: var(--text-main);
+      border-color: var(--border-subtle);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--accent-cyan);
+      background: rgba(34, 48, 80, 0.95);
+    }
+
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.16);
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.38);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(244, 63, 94, 0.28);
+    }
+
+    .btn-sm {
+      padding: 8px 11px;
+      font-size: 12px;
+      border-radius: 11px;
+      min-height: 36px;
+      gap: 6px;
+    }
+
+    .btn-sm svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .btn-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .btn-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    /* Form Controls */
+    .input-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .input-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .label-with-icon {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .text-input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(6, 10, 22, 0.88);
+      border: 1.5px solid rgba(148, 184, 255, 0.22);
+      border-radius: 11px;
+      padding: 9px 12px;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+      touch-action: manipulation;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+    }
+
+    .confirm-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--accent-emerald);
+      opacity: 0;
+      transform: translateY(-2px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .confirm-badge.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Mission Select Grid with Thumbnails */
+    .world-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .world-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 2px 2px;
+      border-bottom: 1px solid rgba(148, 184, 255, 0.1);
+    }
+
+    .level-thumb-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+    }
+
+    @media (min-width: 520px) {
+      .level-thumb-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .level-card {
+      border-radius: 14px;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-subtle);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: transform 0.13s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      text-align: left;
+      color: var(--text-main);
+      padding: 0;
+    }
+
+    .level-card:hover:not(.locked) {
+      transform: translateY(-2px);
+      border-color: var(--accent-cyan);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .level-card.selected {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28);
+    }
+
+    .level-card.locked {
+      opacity: 0.62;
+      cursor: not-allowed;
+    }
+
+    .level-thumb-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #050811;
+      overflow: hidden;
+    }
+
+    .level-thumb-box canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .level-num-pill {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: rgba(6, 10, 22, 0.82);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 7px;
+      padding: 2px 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .level-stars-pill {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: rgba(6, 10, 22, 0.82);
+      border-radius: 7px;
+      padding: 2px 5px;
+      font-size: 10px;
+      letter-spacing: 1px;
+    }
+
+    .lock-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 9, 19, 0.72);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #fbbf24;
+    }
+
+    .level-card-meta {
+      padding: 7px 9px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .level-card-title {
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .level-card-time {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .star-on { color: #fbbf24; }
+    .star-off { color: rgba(148, 163, 184, 0.3); }
+
+    /* Stat Grid (Mission Results) */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-box-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .stat-box-val {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    /* Tables & Rows */
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .list-row.active-slot {
+      border-color: var(--accent-cyan);
+      background: rgba(14, 165, 233, 0.12);
+    }
+
+    .rank-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+
+    .rank-1 { background: rgba(251, 191, 36, 0.22); color: #fbbf24; }
+    .rank-2 { background: rgba(203, 213, 225, 0.22); color: #e2e8f0; }
+    .rank-3 { background: rgba(217, 119, 6, 0.22); color: #fdba74; }
+
+    /* Tabs */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: rgba(6, 10, 22, 0.65);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .tab-btn {
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      color: #ffffff;
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      top: calc(var(--sat) + 14px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-24px);
+      z-index: 80;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--border-bright);
+      color: #ffffff;
+      padding: 9px 16px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      white-space: nowrap;
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Version & Update Pill */
+    .version-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .update-mini-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .update-mini-btn:hover {
+      color: var(--accent-cyan);
+      border-color: var(--accent-cyan);
+    }
+
+    .spin {
+      animation: spinAnim 0.8s linear infinite;
+    }
+
+    @keyframes spinAnim {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Quick Hint Strip inside Title */
+    .controls-hint {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 2px 0;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #e2e8f0;
+    }
+
+    /* Mobile Tweaks */
+    @media (max-width: 480px) {
+      .hud-pill {
+        padding: 5px 7px;
+        gap: 5px;
+      }
+      .fuel-bar-wrap {
+        width: 46px;
+      }
+      .hud-hide-xs {
+        display: none;
+      }
+      .panel {
+        border-radius: 20px;
+      }
+      .panel-header {
+        padding: 13px 15px 11px;
+      }
+      .panel-body {
+        padding: 13px 15px;
+      }
+      .touch-btn {
+        width: 64px;
+        height: 64px;
+      }
+      .touch-btn.thrust-btn {
+        width: 78px;
+        height: 78px;
+      }
+      .banner-thumb-wrap {
+        width: 82px;
+        height: 50px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Main 2D Physics & Rendering Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Active Gameplay Telemetry HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <div class="hud-pill">
+        <div>
+          <div class="hud-label" id="hud-pilot-label">PILOT</div>
+          <div class="hud-val" id="hud-level-val">LVL 1/30</div>
+        </div>
+      </div>
+      <div class="hud-pill">
+        <div>
+          <div class="hud-label">TIME</div>
+          <div class="hud-val hud-timer-val" id="hud-time-val">0.00s</div>
+        </div>
+      </div>
+      <div class="hud-pill">
+        <div>
+          <div class="hud-label">FUEL</div>
+          <div class="fuel-bar-wrap"><div class="fuel-bar-fill" id="hud-fuel-fill"></div></div>
+        </div>
+        <div class="hud-val" id="hud-fuel-pct">100%</div>
+      </div>
+      <div class="hud-pill">
+        <span class="telemetry-dot" id="hud-safe-dot"></span>
+        <div>
+          <div class="hud-label">SPD / ANG</div>
+          <div class="hud-val" id="hud-vel-val">0 | 0°</div>
+        </div>
+      </div>
+      <div class="hud-pill hud-hide-xs">
+        <div>
+          <div class="hud-label">RECORD</div>
+          <div class="hud-val" id="hud-best-time-val">--</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <button class="icon-btn" id="hud-retry-btn" title="Quick Retry (R)" aria-label="Retry Level">
+        <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+      <button class="icon-btn" id="hud-mute-btn" title="Toggle Sound" aria-label="Toggle Sound"></button>
+      <button class="icon-btn" id="hud-pause-btn" title="Pause (Esc)" aria-label="Pause Game">
+        <svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Touch Controls (Mobile / Tablet) -->
+  <div id="touch-controls">
+    <div class="touch-cluster">
+      <button class="touch-btn" id="btn-touch-left" aria-label="Rotate Left">
+        <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+        <span>LEFT</span>
+      </button>
+      <button class="touch-btn" id="btn-touch-right" aria-label="Rotate Right">
+        <svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+        <span>RIGHT</span>
+      </button>
+    </div>
+    <div class="touch-cluster">
+      <button class="touch-btn thrust-btn" id="btn-touch-thrust" aria-label="Main Thruster">
+        <svg viewBox="0 0 24 24"><path d="M12 2L8 10h8l-4-8z"/><path d="M9 13l-2 7 5-3 5 3-2-7"/></svg>
+        <span>THRUST</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal / Screen Overlay Container (Only 1 view rendered at a time) -->
+  <div id="ui-overlay" class="visible"></div>
+
+  <!-- Toast Feedback -->
+  <div id="toast"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================================
+       * 1. VERSIONING, AUTO-UPDATE & PWA ICON GENERATOR
+       * ========================================================================= */
+      const APP_VERSION = '1.1.0';
+      const STORAGE_KEY = 'moon_lander_storage_v1';
+      const LEGACY_STORAGE_KEY = 'apex_lander_storage_v1';
+      const SCHEMA_VERSION = 2;
+
+      const BASE_LEVEL_COUNT = 20;
+      const BONUS_UNLOCK_COST = 450; // Credits to unlock all 10 bonus missions (or unlock via 30 stars)
+      const BONUS_UNLOCK_STARS = 24;
+
+      const SVG = {
+        rocket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>',
+        map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>',
+        users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+        wrench: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+        trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
+        save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>',
+        pilot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>',
+        check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+        clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+        unlock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>',
+        soundOn: '<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
+        soundOff: '<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+      };
+
+      function generateAndInjectAppIcon() {
+        try {
+          const size = 512;
+          const c = document.createElement('canvas');
+          c.width = size;
+          c.height = size;
+          const g = c.getContext('2d');
+
+          const bg = g.createLinearGradient(0, 0, size, size);
+          bg.addColorStop(0, '#070d1f');
+          bg.addColorStop(0.55, '#0f1b38');
+          bg.addColorStop(1, '#15274d');
+          g.fillStyle = bg;
+          g.fillRect(0, 0, size, size);
+
+          g.fillStyle = 'rgba(255,255,255,0.85)';
+          const stars = [[74,90,3],[140,62,2],[410,84,3.5],[360,130,2],[445,175,2.5],[90,190,2],[250,58,2.5]];
+          stars.forEach(([sx, sy, sr]) => {
+            g.beginPath(); g.arc(sx, sy, sr, 0, Math.PI * 2); g.fill();
+          });
+
+          const moonGrad = g.createRadialGradient(256, 540, 40, 256, 540, 240);
+          moonGrad.addColorStop(0, '#38bdf8');
+          moonGrad.addColorStop(0.35, '#1e3a5f');
+          moonGrad.addColorStop(1, '#0b1326');
+          g.fillStyle = moonGrad;
+          g.beginPath();
+          g.arc(256, 540, 225, Math.PI * 1.1, Math.PI * 1.9);
+          g.fill();
+          g.strokeStyle = '#38bdf8';
+          g.lineWidth = 6;
+          g.beginPath();
+          g.arc(256, 540, 225, Math.PI * 1.15, Math.PI * 1.85);
+          g.stroke();
+
+          const flameGrad = g.createRadialGradient(256, 330, 8, 256, 345, 78);
+          flameGrad.addColorStop(0, '#ffffff');
+          flameGrad.addColorStop(0.3, '#fbbf24');
+          flameGrad.addColorStop(0.7, 'rgba(244, 63, 94, 0.7)');
+          flameGrad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+          g.fillStyle = flameGrad;
+          g.beginPath();
+          g.moveTo(220, 295);
+          g.quadraticCurveTo(256, 420, 292, 295);
+          g.closePath();
+          g.fill();
+
+          g.strokeStyle = '#cbd5e1';
+          g.lineWidth = 14;
+          g.lineCap = 'round';
+          g.beginPath();
+          g.moveTo(205, 255); g.lineTo(158, 322); g.moveTo(140, 322); g.lineTo(176, 322);
+          g.moveTo(307, 255); g.lineTo(354, 322); g.moveTo(336, 322); g.lineTo(372, 322);
+          g.stroke();
+
+          g.fillStyle = '#f8fafc';
+          g.beginPath();
+          g.moveTo(256, 118);
+          g.lineTo(324, 210);
+          g.lineTo(304, 282);
+          g.lineTo(208, 282);
+          g.lineTo(188, 210);
+          g.closePath();
+          g.fill();
+
+          g.fillStyle = '#38bdf8';
+          g.beginPath();
+          g.moveTo(256, 118);
+          g.lineTo(282, 210);
+          g.lineTo(274, 282);
+          g.lineTo(238, 282);
+          g.lineTo(230, 210);
+          g.closePath();
+          g.fill();
+
+          g.fillStyle = '#0f172a';
+          g.beginPath();
+          g.arc(256, 206, 26, 0, Math.PI * 2);
+          g.fill();
+          g.strokeStyle = '#7dd3fc';
+          g.lineWidth = 5;
+          g.stroke();
+
+          g.fillStyle = 'rgba(255,255,255,0.65)';
+          g.beginPath();
+          g.arc(247, 198, 7, 0, Math.PI * 2);
+          g.fill();
+
+          const dataUrl = c.toDataURL('image/png');
+          const fav = document.getElementById('dynamic-favicon');
+          const apple = document.getElementById('dynamic-apple-icon');
+          if (fav) fav.href = dataUrl;
+          if (apple) apple.href = dataUrl;
+        } catch (err) {
+          console.warn('App icon generation skipped:', err);
+        }
+      }
+
+      function compareSemver(a, b) {
+        const pa = String(a).split('.').map(Number);
+        const pb = String(b).split('.').map(Number);
+        for (let i = 0; i < 3; i++) {
+          const diff = (pa[i] || 0) - (pb[i] || 0);
+          if (diff !== 0) return diff;
+        }
+        return 0;
+      }
+
+      async function checkForAppUpdate(manual = false) {
+        const btn = document.getElementById('btn-check-update');
+        if (btn) btn.classList.add('spin');
+        try {
+          if (window.location.protocol === 'file:' || window.location.href === 'about:srcdoc') {
+            if (manual) showToast(`Running local build v${APP_VERSION}`);
+            return;
+          }
+          const baseUrl = window.location.href.split('?')[0].split('#')[0];
+          const res = await fetch(`${baseUrl}?vcheck=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) throw new Error('Network response not ok');
+          const html = await res.text();
+          const match = html.match(/const\s+APP_VERSION\s*=\s*['"]([0-9]+\.[0-9]+\.[0-9]+)['"]/);
+          if (match && match[1]) {
+            const remoteVer = match[1];
+            if (compareSemver(remoteVer, APP_VERSION) > 0) {
+              showToast(`Update v${remoteVer} found! Refreshing...`, 3000);
+              if ('caches' in window) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map(k => caches.delete(k)));
+              }
+              setTimeout(() => {
+                const sep = baseUrl.includes('?') ? '&' : '?';
+                window.location.replace(`${baseUrl}${sep}v=${remoteVer}&t=${Date.now()}`);
+              }, 900);
+              return;
+            }
+          }
+          if (manual) showToast(`Up to date (v${APP_VERSION})`);
+        } catch (e) {
+          if (manual) showToast(`v${APP_VERSION} — Offline or sandboxed`);
+        } finally {
+          if (btn) btn.classList.remove('spin');
+        }
+      }
+
+      /* =========================================================================
+       * 2. TOAST FEEDBACK HELPER
+       * ========================================================================= */
+      let toastTimer = null;
+      function showToast(msg, duration = 2200) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), duration);
+      }
+
+      /* =========================================================================
+       * 3. WEB AUDIO SYNTHESIZER (iOS SAFE UNLOCK + ZERO EXTERNAL ASSETS)
+       * ========================================================================= */
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.thrustGain = null;
+          this.thrustFilter = null;
+          this.rcsGain = null;
+          this.initialized = false;
+        }
+
+        unlock() {
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return;
+              this.ctx = new AudioCtx();
+              this._setupContinuousNodes();
+            }
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume();
+            }
+          } catch (e) {
+            // Audio unavailable
+          }
+        }
+
+        _setupContinuousNodes() {
+          if (!this.ctx || this.initialized) return;
+          this.initialized = true;
+
+          const bufferSize = this.ctx.sampleRate * 2;
+          const noiseBuf = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = noiseBuf.getChannelData(0);
+          let lastOut = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            data[i] = (lastOut + 0.06 * white) / 1.06;
+            lastOut = data[i];
+            data[i] *= 2.8;
+          }
+
+          const noiseSrc = this.ctx.createBufferSource();
+          noiseSrc.buffer = noiseBuf;
+          noiseSrc.loop = true;
+
+          this.thrustFilter = this.ctx.createBiquadFilter();
+          this.thrustFilter.type = 'lowpass';
+          this.thrustFilter.frequency.value = 340;
+
+          this.thrustGain = this.ctx.createGain();
+          this.thrustGain.gain.value = 0;
+
+          noiseSrc.connect(this.thrustFilter);
+          this.thrustFilter.connect(this.thrustGain);
+          this.thrustGain.connect(this.ctx.destination);
+          noiseSrc.start();
+
+          const rcsSrc = this.ctx.createBufferSource();
+          rcsSrc.buffer = noiseBuf;
+          rcsSrc.loop = true;
+
+          const rcsFilter = this.ctx.createBiquadFilter();
+          rcsFilter.type = 'highpass';
+          rcsFilter.frequency.value = 1800;
+
+          this.rcsGain = this.ctx.createGain();
+          this.rcsGain.gain.value = 0;
+
+          rcsSrc.connect(rcsFilter);
+          rcsFilter.connect(this.rcsGain);
+          this.rcsGain.connect(this.ctx.destination);
+          rcsSrc.start();
+        }
+
+        setThrust(active, intensity = 1) {
+          if (!this.ctx || !this.thrustGain) return;
+          const now = this.ctx.currentTime;
+          const target = (active && !this.muted) ? 0.22 * intensity : 0;
+          this.thrustGain.gain.setTargetAtTime(target, now, 0.04);
+          this.thrustFilter.frequency.setTargetAtTime(active ? 380 + intensity * 240 : 180, now, 0.05);
+        }
+
+        setRcs(active) {
+          if (!this.ctx || !this.rcsGain) return;
+          const now = this.ctx.currentTime;
+          const target = (active && !this.muted) ? 0.045 : 0;
+          this.rcsGain.gain.setTargetAtTime(target, now, 0.025);
+        }
+
+        stopAllLoops() {
+          this.setThrust(false, 0);
+          this.setRcs(false);
+        }
+
+        playClick() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(640, now);
+          osc.frequency.exponentialRampToValueAtTime(320, now + 0.045);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.055);
+        }
+
+        playPickup(isCore = false) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const notes = isCore ? [587.33, 880, 1174.66] : [440, 659.25];
+          notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+            gain.gain.setValueAtTime(0.11, now + idx * 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.22);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.06);
+            osc.stop(now + idx * 0.06 + 0.24);
+          });
+        }
+
+        playShieldBounce() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.14);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.2);
+        }
+
+        playExplosion() {
+          this.stopAllLoops();
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+
+          const osc = this.ctx.createOscillator();
+          const oscGain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(28, now + 0.55);
+          oscGain.gain.setValueAtTime(0.35, now);
+          oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+          osc.connect(oscGain);
+          oscGain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.62);
+
+          const len = Math.floor(this.ctx.sampleRate * 0.7);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.4);
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(950, now);
+          filter.frequency.exponentialRampToValueAtTime(120, now + 0.65);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.34, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+          src.connect(filter);
+          filter.connect(g);
+          g.connect(this.ctx.destination);
+          src.start(now);
+        }
+
+        playVictory() {
+          this.stopAllLoops();
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const chord = [523.25, 659.25, 783.99, 1046.5];
+          chord.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.075);
+            gain.gain.setValueAtTime(0.12, now + i * 0.075);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.075 + 0.45);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + i * 0.075);
+            osc.stop(now + i * 0.075 + 0.48);
+          });
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      /* =========================================================================
+       * 4. VERSIONED LOCAL STORAGE, SAVE SLOTS & LEVEL TIME RECORDS
+       * ========================================================================= */
+      function createDefaultSlot(id, name = 'COMMANDER') {
+        return {
+          id,
+          pilotName: name,
+          selectedLevel: 1,
+          bonusUnlocked: false, // Unlocks levels 21..30
+          credits: 0,
+          totalScore: 0,
+          levelRecords: {}, // { [levelId]: { stars: 0-3, bestScore: 0, bestTime: null } }
+          upgrades: {
+            thruster: 0,
+            gyro: 0,
+            hull: 0,
+            tank: 0
+          },
+          updatedAt: Date.now()
+        };
+      }
+
+      function createDefaultStorage() {
+        return {
+          schemaVersion: SCHEMA_VERSION,
+          appVersion: APP_VERSION,
+          settings: {
+            muted: false,
+            forceTouchControls: false
+          },
+          activeSlotId: 1,
+          slots: [
+            createDefaultSlot(1, 'COMMANDER')
+          ],
+          highScores: [
+            { name: 'ARMSTRONG', score: 18500, mode: 'SOLO', level: 10, date: '2026-01-01' },
+            { name: 'VALENTINA', score: 12400, mode: 'SOLO', level: 7, date: '2026-01-01' },
+            { name: 'ARTEMIS', score: 6800, mode: 'SOLO', level: 4, date: '2026-01-01' }
+          ],
+          levelBestTimes: {} // { [levelId]: { time: 11.42, name: 'ARMSTRONG', date: '2026-01-01' } }
+        };
+      }
+
+      function loadStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+          if (!raw) return createDefaultStorage();
+          const parsed = JSON.parse(raw);
+          const def = createDefaultStorage();
+          const merged = {
+            ...def,
+            ...parsed,
+            schemaVersion: SCHEMA_VERSION,
+            appVersion: APP_VERSION,
+            settings: { ...def.settings, ...(parsed.settings || {}) },
+            slots: Array.isArray(parsed.slots) && parsed.slots.length > 0
+              ? parsed.slots.map((s, idx) => ({
+                  ...createDefaultSlot(s.id || idx + 1, s.pilotName || `PILOT ${idx + 1}`),
+                  ...s,
+                  selectedLevel: s.selectedLevel || s.unlockedLevel || 1,
+                  bonusUnlocked: !!s.bonusUnlocked,
+                  upgrades: { ...createDefaultSlot(1).upgrades, ...(s.upgrades || {}) },
+                  levelRecords: s.levelRecords || {}
+                }))
+              : def.slots,
+            highScores: Array.isArray(parsed.highScores) ? parsed.highScores : def.highScores,
+            levelBestTimes: (parsed.levelBestTimes && typeof parsed.levelBestTimes === 'object') ? parsed.levelBestTimes : {}
+          };
+          if (!merged.slots.some(s => s.id === merged.activeSlotId)) {
+            merged.activeSlotId = merged.slots[0].id;
+          }
+          return merged;
+        } catch (e) {
+          console.warn('Storage load fallback:', e);
+          return createDefaultStorage();
+        }
+      }
+
+      let store = loadStorage();
+      sound.muted = !!store.settings.muted;
+
+      function saveStorage() {
+        try {
+          store.appVersion = APP_VERSION;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+        } catch (e) {
+          console.warn('Could not save to localStorage:', e);
+        }
+      }
+
+      function getActiveSlot() {
+        return store.slots.find(s => s.id === store.activeSlotId) || store.slots[0];
+      }
+
+      function getTotalStars(slot) {
+        return Object.values(slot.levelRecords).reduce((a, r) => a + (r.stars || 0), 0);
+      }
+
+      function isLevelUnlocked(lvlId, slot = getActiveSlot()) {
+        if (lvlId <= BASE_LEVEL_COUNT) return true;
+        return !!slot.bonusUnlocked || getTotalStars(slot) >= BONUS_UNLOCK_STARS;
+      }
+
+      function formatTime(sec) {
+        if (typeof sec !== 'number' || !isFinite(sec) || sec <= 0) return '--';
+        return `${sec.toFixed(2)}s`;
+      }
+
+      function recordLevelTime(levelId, pilotName, elapsedSec) {
+        const cleanName = (pilotName || 'PILOT').trim().toUpperCase().slice(0, 14) || 'PILOT';
+        const prev = store.levelBestTimes[levelId];
+        const rounded = Math.round(elapsedSec * 100) / 100;
+        let isNewRecord = false;
+        if (!prev || rounded < prev.time) {
+          store.levelBestTimes[levelId] = {
+            time: rounded,
+            name: cleanName,
+            date: new Date().toISOString().slice(0, 10)
+          };
+          isNewRecord = true;
+          saveStorage();
+        }
+        return isNewRecord;
+      }
+
+      function recordHighScore(name, score, mode, levelReached) {
+        if (!score || score <= 0) return;
+        const cleanName = (name || 'PILOT').trim().toUpperCase().slice(0, 14) || 'PILOT';
+        const today = new Date().toISOString().slice(0, 10);
+
+        const existingIdx = store.highScores.findIndex(
+          h => h.name === cleanName && h.mode === mode
+        );
+        if (existingIdx >= 0) {
+          if (score > store.highScores[existingIdx].score) {
+            store.highScores[existingIdx] = {
+              name: cleanName,
+              score: Math.round(score),
+              mode,
+              level: Math.max(levelReached, store.highScores[existingIdx].level || 1),
+              date: today
+            };
+          } else {
+            store.highScores[existingIdx].level = Math.max(levelReached, store.highScores[existingIdx].level || 1);
+          }
+        } else {
+          store.highScores.push({
+            name: cleanName,
+            score: Math.round(score),
+            mode,
+            level: levelReached,
+            date: today
+          });
+        }
+
+        store.highScores.sort((a, b) => b.score - a.score);
+        store.highScores = store.highScores.slice(0, 30);
+        saveStorage();
+      }
+
+      /* =========================================================================
+       * 5. WORLD THEMES & 30 HANDCRAFTED LEVELS (20 OPEN + 10 UNLOCKABLE)
+       * ========================================================================= */
+      const THEMES = {
+        moon: {
+          name: 'Lunar Frontier',
+          badgeColor: '#38bdf8',
+          skyTop: '#040712',
+          skyBottom: '#0f1b33',
+          groundFill: '#1e293b',
+          groundStroke: '#64748b',
+          groundAccent: '#94a3b8',
+          ceilingFill: '#162033',
+          obstacleFill: '#334155',
+          obstacleStroke: '#94a3b8',
+          gravity: 112
+        },
+        earth: {
+          name: 'Terra Metro & Caves',
+          badgeColor: '#10b981',
+          skyTop: '#071526',
+          skyBottom: '#1b3a57',
+          groundFill: '#13262f',
+          groundStroke: '#34d399',
+          groundAccent: '#10b981',
+          ceilingFill: '#0e1d26',
+          obstacleFill: '#1e293b',
+          obstacleStroke: '#38bdf8',
+          gravity: 168
+        },
+        mars: {
+          name: 'Red Canyon',
+          badgeColor: '#f97316',
+          skyTop: '#1c0b09',
+          skyBottom: '#4a1c12',
+          groundFill: '#3b150e',
+          groundStroke: '#fb923c',
+          groundAccent: '#f97316',
+          ceilingFill: '#2b0f0a',
+          obstacleFill: '#4c1d14',
+          obstacleStroke: '#fdba74',
+          gravity: 142
+        },
+        citadel: {
+          name: 'Europa Citadel',
+          badgeColor: '#a78bfa',
+          skyTop: '#09061a',
+          skyBottom: '#1d1340',
+          groundFill: '#171430',
+          groundStroke: '#a78bfa',
+          groundAccent: '#38bdf8',
+          ceilingFill: '#120e26',
+          obstacleFill: '#241d47',
+          obstacleStroke: '#c4b5fd',
+          gravity: 132
+        },
+        solar: {
+          name: 'Solar Singularity (Bonus)',
+          badgeColor: '#fbbf24',
+          skyTop: '#170a02',
+          skyBottom: '#3b1806',
+          groundFill: '#291206',
+          groundStroke: '#fbbf24',
+          groundAccent: '#f59e0b',
+          ceilingFill: '#1f0d04',
+          obstacleFill: '#3d1c0a',
+          obstacleStroke: '#fde047',
+          gravity: 158
+        }
+      };
+
+      function buildLevel(cfg) {
+        const {
+          id, name, theme, w, h, startPad, targetPad,
+          groundPts, ceilingPts = null, obstacles = [],
+          movingObstacles = [], drones = [], windZones = [],
+          pickups = [], parTime = 24, fuelMult = 1.0, subtitle = ''
+        } = cfg;
+
+        const pts = [...groundPts];
+        pts.sort((a, b) => a[0] - b[0]);
+
+        return {
+          id, name, subtitle, theme, w, h,
+          startPad, targetPad,
+          ground: pts,
+          ceiling: ceilingPts,
+          obstacles,
+          movingObstacles,
+          drones,
+          windZones,
+          pickups,
+          parTime,
+          fuelMult
+        };
+      }
+
+      const LEVELS = [
+        // ==================== WORLD 1: LUNAR FRONTIER (1-5) ====================
+        buildLevel({
+          id: 1, name: 'Tranquility Base', subtitle: 'Gentle hop across the crater rim',
+          theme: 'moon', w: 1150, h: 720, parTime: 16,
+          startPad: { x: 110, y: 540, w: 120 },
+          targetPad: { x: 890, y: 520, w: 130 },
+          groundPts: [[0,540],[110,540],[230,540],[340,600],[480,470],[610,470],[730,590],[890,520],[1020,520],[1150,480]],
+          pickups: [{ x: 545, y: 360, type: 'core' }]
+        }),
+        buildLevel({
+          id: 2, name: 'Twin Peaks', subtitle: 'Clear the lunar ridge with smooth thrust',
+          theme: 'moon', w: 1300, h: 760, parTime: 20,
+          startPad: { x: 90, y: 580, w: 115 },
+          targetPad: { x: 1050, y: 540, w: 120 },
+          groundPts: [[0,580],[90,580],[205,580],[330,490],[460,330],[560,440],[690,480],[810,310],[930,490],[1050,540],[1170,540],[1300,470]],
+          pickups: [{ x: 460, y: 240, type: 'core' }, { x: 810, y: 230, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 3, name: 'Crater Trench', subtitle: 'Descend into the deep shadowed basin',
+          theme: 'moon', w: 1350, h: 820, parTime: 22,
+          startPad: { x: 100, y: 320, w: 115 },
+          targetPad: { x: 1060, y: 690, w: 115 },
+          groundPts: [[0,320],[100,320],[215,320],[340,420],[470,380],[600,560],[760,520],[910,690],[1060,690],[1175,690],[1260,520],[1350,420]],
+          obstacles: [{ x: 640, y: 120, w: 65, h: 250, style: 'rock' }],
+          pickups: [{ x: 520, y: 290, type: 'core' }, { x: 840, y: 420, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 4, name: 'Apollo Arch', subtitle: 'Thread the needle under the lunar rock bridge',
+          theme: 'moon', w: 1450, h: 800, parTime: 24,
+          startPad: { x: 90, y: 580, w: 110 },
+          targetPad: { x: 1220, y: 560, w: 110 },
+          groundPts: [[0,580],[90,580],[200,580],[360,630],[540,590],[730,640],[940,580],[1100,610],[1220,560],[1330,560],[1450,490]],
+          ceilingPts: [[0,0],[300,0],[460,260],[730,300],[980,240],[1140,0],[1450,0]],
+          pickups: [{ x: 730, y: 460, type: 'core' }, { x: 940, y: 450, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 5, name: 'Tycho Spire', subtitle: 'High-altitude summit landing',
+          theme: 'moon', w: 1550, h: 880, parTime: 26,
+          startPad: { x: 90, y: 740, w: 110 },
+          targetPad: { x: 1290, y: 290, w: 105 },
+          groundPts: [[0,740],[90,740],[200,740],[350,690],[500,520],[650,620],[820,430],[980,520],[1140,360],[1290,290],[1395,290],[1550,360]],
+          obstacles: [{ x: 720, y: 120, w: 60, h: 210, style: 'rock' }],
+          pickups: [{ x: 500, y: 410, type: 'fuel' }, { x: 980, y: 360, type: 'core' }]
+        }),
+
+        // ==================== WORLD 2: TERRA METRO & CAVERNS (6-10) ====================
+        buildLevel({
+          id: 6, name: 'Skyline Helipad', subtitle: 'Heavier Earth gravity — mind your descent!',
+          theme: 'earth', w: 1400, h: 820, parTime: 22,
+          startPad: { x: 90, y: 620, w: 115 },
+          targetPad: { x: 1160, y: 420, w: 115 },
+          groundPts: [[0,620],[90,620],[205,620],[260,720],[1110,720],[1160,420],[1275,420],[1340,720],[1400,720]],
+          obstacles: [
+            { x: 380, y: 410, w: 105, h: 310, style: 'building' },
+            { x: 640, y: 330, w: 115, h: 390, style: 'building' },
+            { x: 900, y: 450, w: 100, h: 270, style: 'building' }
+          ],
+          pickups: [{ x: 560, y: 340, type: 'fuel' }, { x: 830, y: 270, type: 'core' }]
+        }),
+        buildLevel({
+          id: 7, name: 'Neon Canyon', subtitle: 'Weave between towers and city updrafts',
+          theme: 'earth', w: 1550, h: 860, parTime: 26,
+          startPad: { x: 90, y: 460, w: 110 },
+          targetPad: { x: 1320, y: 620, w: 110 },
+          groundPts: [[0,460],[90,460],[200,460],[250,760],[1270,760],[1320,620],[1430,620],[1550,760]],
+          obstacles: [
+            { x: 390, y: 120, w: 95, h: 350, style: 'building' },
+            { x: 680, y: 400, w: 105, h: 360, style: 'building' },
+            { x: 970, y: 140, w: 95, h: 360, style: 'building' }
+          ],
+          windZones: [{ x: 530, y: 240, w: 110, h: 480, fx: 0, fy: -120 }],
+          pickups: [{ x: 585, y: 540, type: 'core' }, { x: 870, y: 310, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 8, name: 'Emerald Grotto', subtitle: 'Navigate the subterranean crystal cavern',
+          theme: 'earth', w: 1600, h: 860, parTime: 28,
+          startPad: { x: 90, y: 560, w: 110 },
+          targetPad: { x: 1370, y: 540, w: 105 },
+          groundPts: [[0,560],[90,560],[200,560],[370,660],[560,550],[780,680],[1020,560],[1210,650],[1370,540],[1475,540],[1600,500]],
+          ceilingPts: [[0,180],[260,180],[460,290],[680,220],[900,320],[1140,210],[1360,250],[1600,190]],
+          pickups: [{ x: 560, y: 410, type: 'fuel' }, { x: 900, y: 480, type: 'core' }, { x: 1180, y: 410, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 9, name: 'Metro Express', subtitle: 'Watch out for autonomous sky-shuttles!',
+          theme: 'earth', w: 1650, h: 860, parTime: 28,
+          startPad: { x: 90, y: 600, w: 110 },
+          targetPad: { x: 1420, y: 480, w: 105 },
+          groundPts: [[0,600],[90,600],[200,600],[260,760],[1370,760],[1420,480],[1525,480],[1650,760]],
+          obstacles: [
+            { x: 460, y: 450, w: 95, h: 310, style: 'building' },
+            { x: 980, y: 420, w: 105, h: 340, style: 'building' }
+          ],
+          movingObstacles: [
+            { x: 640, y: 240, w: 95, h: 28, speed: 1.5, rangeX: 160, rangeY: 0, phase: 0 },
+            { x: 1180, y: 310, w: 95, h: 28, speed: 1.8, rangeX: 0, rangeY: 130, phase: 1.2 }
+          ],
+          pickups: [{ x: 740, y: 480, type: 'fuel' }, { x: 1030, y: 260, type: 'core' }]
+        }),
+        buildLevel({
+          id: 10, name: 'The Abyssal Vault', subtitle: 'Tight cave descent with security gates',
+          theme: 'earth', w: 1700, h: 920, parTime: 32,
+          startPad: { x: 90, y: 330, w: 105 },
+          targetPad: { x: 1470, y: 740, w: 105 },
+          groundPts: [[0,330],[90,330],[195,330],[360,440],[560,440],[720,620],[960,590],[1180,740],[1470,740],[1575,740],[1700,660]],
+          ceilingPts: [[0,80],[300,80],[520,170],[780,310],[1050,280],[1300,420],[1550,420],[1700,320]],
+          movingObstacles: [
+            { x: 610, y: 250, w: 28, h: 120, speed: 1.4, rangeX: 0, rangeY: 75, phase: 0 },
+            { x: 1120, y: 470, w: 28, h: 130, speed: 1.6, rangeX: 0, rangeY: 85, phase: 2.1 }
+          ],
+          pickups: [{ x: 460, y: 320, type: 'fuel' }, { x: 910, y: 450, type: 'core' }, { x: 1290, y: 580, type: 'fuel' }]
+        }),
+
+        // ==================== WORLD 3: RED CANYON / MARS (11-15) ====================
+        buildLevel({
+          id: 11, name: 'Dust Devil Pass', subtitle: 'Crosswinds push you off course — compensate!',
+          theme: 'mars', w: 1600, h: 860, parTime: 26,
+          startPad: { x: 90, y: 620, w: 110 },
+          targetPad: { x: 1380, y: 560, w: 105 },
+          groundPts: [[0,620],[90,620],[200,620],[380,500],[560,640],[780,470],[980,620],[1190,490],[1380,560],[1485,560],[1600,480]],
+          windZones: [
+            { x: 380, y: 120, w: 280, h: 520, fx: 95, fy: 0 },
+            { x: 920, y: 140, w: 280, h: 480, fx: -105, fy: 0 }
+          ],
+          pickups: [{ x: 560, y: 420, type: 'core' }, { x: 1020, y: 380, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 12, name: 'Olympus Thermal', subtitle: 'Ride volcanic updrafts over jagged mesas',
+          theme: 'mars', w: 1650, h: 900, parTime: 28,
+          startPad: { x: 90, y: 740, w: 105 },
+          targetPad: { x: 1420, y: 340, w: 105 },
+          groundPts: [[0,740],[90,740],[195,740],[340,780],[520,520],[680,760],[890,460],[1080,720],[1260,400],[1420,340],[1525,340],[1650,420]],
+          windZones: [
+            { x: 340, y: 260, w: 120, h: 500, fx: 0, fy: -155 },
+            { x: 680, y: 200, w: 130, h: 540, fx: 0, fy: -165 },
+            { x: 1080, y: 160, w: 120, h: 540, fx: 0, fy: -155 }
+          ],
+          pickups: [{ x: 400, y: 420, type: 'fuel' }, { x: 745, y: 310, type: 'core' }, { x: 1140, y: 260, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 13, name: 'Red Sentinel', subtitle: 'Evade patrolling Mars security drones',
+          theme: 'mars', w: 1700, h: 860, parTime: 30,
+          startPad: { x: 90, y: 600, w: 105 },
+          targetPad: { x: 1470, y: 580, w: 100 },
+          groundPts: [[0,600],[90,600],[195,600],[380,680],[610,520],[840,660],[1080,500],[1300,660],[1470,580],[1570,580],[1700,500]],
+          drones: [
+            { x: 520, y: 330, r: 18, speed: 1.7, rangeX: 140, rangeY: 50, phase: 0 },
+            { x: 960, y: 340, r: 18, speed: 2.0, rangeX: 110, rangeY: 95, phase: 1.6 },
+            { x: 1280, y: 380, r: 18, speed: 1.8, rangeX: 0, rangeY: 130, phase: 0.8 }
+          ],
+          pickups: [{ x: 610, y: 410, type: 'fuel' }, { x: 1080, y: 360, type: 'core' }]
+        }),
+        buildLevel({
+          id: 14, name: 'Caldera Tunnel', subtitle: 'Low cavern ceiling with crushing pistons',
+          theme: 'mars', w: 1780, h: 880, parTime: 32,
+          startPad: { x: 90, y: 560, w: 105 },
+          targetPad: { x: 1550, y: 540, w: 100 },
+          groundPts: [[0,560],[90,560],[195,560],[400,660],[680,620],[960,680],[1260,600],[1450,640],[1550,540],[1650,540],[1780,480]],
+          ceilingPts: [[0,180],[280,180],[520,250],[840,220],[1140,260],[1420,210],[1780,190]],
+          movingObstacles: [
+            { x: 540, y: 340, w: 36, h: 140, speed: 1.8, rangeX: 0, rangeY: 110, phase: 0 },
+            { x: 940, y: 370, w: 36, h: 140, speed: 2.1, rangeX: 0, rangeY: 115, phase: 1.5 },
+            { x: 1320, y: 340, w: 36, h: 140, speed: 2.2, rangeX: 0, rangeY: 105, phase: 3.1 }
+          ],
+          pickups: [{ x: 740, y: 460, type: 'fuel' }, { x: 1130, y: 430, type: 'core' }, { x: 1440, y: 440, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 15, name: 'Valles Marineris', subtitle: 'Storms, drones, and a razor-thin landing ledge',
+          theme: 'mars', w: 1850, h: 920, parTime: 34,
+          startPad: { x: 90, y: 360, w: 100 },
+          targetPad: { x: 1620, y: 680, w: 96 },
+          groundPts: [[0,360],[90,360],[190,360],[340,560],[540,460],[760,720],[1000,520],[1240,740],[1460,540],[1560,680],[1620,680],[1716,680],[1850,560]],
+          windZones: [{ x: 640, y: 120, w: 300, h: 520, fx: -115, fy: -30 }],
+          drones: [
+            { x: 540, y: 290, r: 18, speed: 1.9, rangeX: 110, rangeY: 60, phase: 0.4 },
+            { x: 1240, y: 460, r: 19, speed: 2.2, rangeX: 130, rangeY: 80, phase: 2.0 }
+          ],
+          pickups: [{ x: 540, y: 370, type: 'fuel' }, { x: 1000, y: 380, type: 'core' }, { x: 1390, y: 420, type: 'fuel' }]
+        }),
+
+        // ==================== WORLD 4: EUROPA CITADEL (16-20) ====================
+        buildLevel({
+          id: 16, name: 'Cryo Conduit', subtitle: 'Slip through the frozen orbital laser grid',
+          theme: 'citadel', w: 1750, h: 880, parTime: 30,
+          startPad: { x: 90, y: 580, w: 100 },
+          targetPad: { x: 1530, y: 520, w: 96 },
+          groundPts: [[0,580],[90,580],[190,580],[360,680],[620,620],[880,700],[1140,600],[1380,680],[1530,520],[1626,520],[1750,480]],
+          ceilingPts: [[0,140],[340,140],[620,230],[900,170],[1180,240],[1460,160],[1750,140]],
+          movingObstacles: [
+            { x: 480, y: 330, w: 22, h: 165, speed: 2.0, rangeX: 0, rangeY: 110, phase: 0 },
+            { x: 880, y: 360, w: 22, h: 165, speed: 2.3, rangeX: 0, rangeY: 125, phase: 1.4 },
+            { x: 1260, y: 340, w: 22, h: 165, speed: 2.5, rangeX: 0, rangeY: 115, phase: 2.8 }
+          ],
+          pickups: [{ x: 680, y: 440, type: 'fuel' }, { x: 1070, y: 410, type: 'core' }]
+        }),
+        buildLevel({
+          id: 17, name: 'Drone Swarm', subtitle: 'Dense patrol corridor — precision flying required',
+          theme: 'citadel', w: 1850, h: 900, parTime: 32,
+          startPad: { x: 90, y: 640, w: 100 },
+          targetPad: { x: 1630, y: 420, w: 94 },
+          groundPts: [[0,640],[90,640],[190,640],[400,740],[700,660],[1000,760],[1300,620],[1520,680],[1630,420],[1724,420],[1850,520]],
+          drones: [
+            { x: 460, y: 420, r: 19, speed: 2.1, rangeX: 120, rangeY: 90, phase: 0 },
+            { x: 760, y: 340, r: 19, speed: 2.3, rangeX: 90, rangeY: 130, phase: 1.1 },
+            { x: 1080, y: 460, r: 20, speed: 2.4, rangeX: 140, rangeY: 80, phase: 2.2 },
+            { x: 1400, y: 350, r: 19, speed: 2.2, rangeX: 80, rangeY: 140, phase: 0.6 }
+          ],
+          pickups: [{ x: 600, y: 520, type: 'fuel' }, { x: 1000, y: 280, type: 'core' }, { x: 1280, y: 500, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 18, name: 'Gravity Well', subtitle: 'Alternating magnetic jets & narrow shafts',
+          theme: 'citadel', w: 1900, h: 940, parTime: 34,
+          startPad: { x: 90, y: 740, w: 96 },
+          targetPad: { x: 1680, y: 320, w: 92 },
+          groundPts: [[0,740],[90,740],[186,740],[380,820],[620,600],[880,820],[1140,560],[1400,760],[1600,460],[1680,320],[1772,320],[1900,400]],
+          obstacles: [
+            { x: 600, y: 120, w: 60, h: 250, style: 'pylon' },
+            { x: 1120, y: 100, w: 60, h: 240, style: 'pylon' }
+          ],
+          windZones: [
+            { x: 390, y: 220, w: 140, h: 560, fx: 0, fy: -175 },
+            { x: 840, y: 160, w: 170, h: 580, fx: 80, fy: 115 },
+            { x: 1360, y: 140, w: 150, h: 580, fx: 0, fy: -185 }
+          ],
+          pickups: [{ x: 460, y: 420, type: 'fuel' }, { x: 925, y: 440, type: 'core' }, { x: 1435, y: 310, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 19, name: 'The Spire Gauntlet', subtitle: 'Zero margin for error through the defense grid',
+          theme: 'citadel', w: 1980, h: 940, parTime: 36,
+          startPad: { x: 90, y: 540, w: 94 },
+          targetPad: { x: 1760, y: 540, w: 90 },
+          groundPts: [[0,540],[90,540],[184,540],[360,720],[640,660],[940,760],[1240,640],[1540,740],[1760,540],[1850,540],[1980,480]],
+          ceilingPts: [[0,150],[320,150],[620,250],[940,180],[1260,260],[1580,180],[1980,150]],
+          movingObstacles: [
+            { x: 500, y: 360, w: 24, h: 160, speed: 2.4, rangeX: 0, rangeY: 120, phase: 0 },
+            { x: 1100, y: 380, w: 24, h: 160, speed: 2.6, rangeX: 0, rangeY: 120, phase: 1.7 }
+          ],
+          drones: [
+            { x: 780, y: 420, r: 19, speed: 2.5, rangeX: 110, rangeY: 100, phase: 0.5 },
+            { x: 1420, y: 440, r: 20, speed: 2.6, rangeX: 110, rangeY: 110, phase: 2.1 }
+          ],
+          pickups: [{ x: 640, y: 540, type: 'fuel' }, { x: 940, y: 460, type: 'core' }, { x: 1340, y: 520, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 20, name: 'Apex Reactor Core', subtitle: 'Conquer the Citadel Core!',
+          theme: 'citadel', w: 2150, h: 980, parTime: 40,
+          startPad: { x: 90, y: 740, w: 94 },
+          targetPad: { x: 1930, y: 340, w: 88 },
+          groundPts: [[0,740],[90,740],[184,740],[380,840],[640,660],[920,840],[1220,620],[1500,820],[1760,540],[1930,340],[2018,340],[2150,420]],
+          ceilingPts: [[0,120],[380,120],[720,210],[1080,150],[1440,220],[1780,130],[2150,120]],
+          windZones: [
+            { x: 390, y: 240, w: 130, h: 560, fx: 0, fy: -165 },
+            { x: 1450, y: 220, w: 140, h: 560, fx: 0, fy: -180 }
+          ],
+          movingObstacles: [
+            { x: 780, y: 420, w: 26, h: 170, speed: 2.5, rangeX: 0, rangeY: 130, phase: 0 },
+            { x: 1240, y: 380, w: 26, h: 160, speed: 2.7, rangeX: 0, rangeY: 110, phase: 1.8 }
+          ],
+          drones: [
+            { x: 580, y: 400, r: 19, speed: 2.4, rangeX: 90, rangeY: 100, phase: 0.3 },
+            { x: 1050, y: 500, r: 20, speed: 2.6, rangeX: 110, rangeY: 110, phase: 1.5 },
+            { x: 1680, y: 360, r: 20, speed: 2.7, rangeX: 85, rangeY: 115, phase: 2.6 }
+          ],
+          pickups: [
+            { x: 455, y: 450, type: 'fuel' },
+            { x: 920, y: 660, type: 'core' },
+            { x: 1120, y: 340, type: 'fuel' },
+            { x: 1520, y: 360, type: 'fuel' }
+          ]
+        }),
+
+        // ==================== WORLD 5: BONUS — SOLAR SINGULARITY (21-30) ====================
+        buildLevel({
+          id: 21, name: 'Corona Skim', subtitle: 'BONUS 1 — Ride solar flare thermals over molten ridges',
+          theme: 'solar', w: 1850, h: 900, parTime: 30,
+          startPad: { x: 90, y: 620, w: 96 },
+          targetPad: { x: 1630, y: 460, w: 92 },
+          groundPts: [[0,620],[90,620],[186,620],[420,760],[680,520],[960,780],[1240,500],[1480,720],[1630,460],[1722,460],[1850,520]],
+          windZones: [
+            { x: 400, y: 240, w: 150, h: 500, fx: 0, fy: -185 },
+            { x: 940, y: 220, w: 160, h: 540, fx: 0, fy: -195 }
+          ],
+          pickups: [{ x: 475, y: 420, type: 'fuel' }, { x: 1020, y: 380, type: 'core' }]
+        }),
+        buildLevel({
+          id: 22, name: 'Helios Slalom', subtitle: 'BONUS 2 — High-speed weave through plasma pylons',
+          theme: 'solar', w: 1950, h: 920, parTime: 32,
+          startPad: { x: 90, y: 540, w: 94 },
+          targetPad: { x: 1730, y: 540, w: 90 },
+          groundPts: [[0,540],[90,540],[184,540],[340,740],[1580,740],[1730,540],[1820,540],[1950,480]],
+          obstacles: [
+            { x: 480, y: 120, w: 55, h: 360, style: 'pylon' },
+            { x: 780, y: 360, w: 55, h: 380, style: 'pylon' },
+            { x: 1080, y: 120, w: 55, h: 370, style: 'pylon' },
+            { x: 1380, y: 350, w: 55, h: 390, style: 'pylon' }
+          ],
+          pickups: [{ x: 640, y: 520, type: 'fuel' }, { x: 940, y: 280, type: 'core' }, { x: 1240, y: 520, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 23, name: 'Magnetic Vortex', subtitle: 'BONUS 3 — Opposing horizontal shear winds test your throttle',
+          theme: 'solar', w: 1900, h: 920, parTime: 32,
+          startPad: { x: 90, y: 340, w: 94 },
+          targetPad: { x: 1680, y: 700, w: 90 },
+          groundPts: [[0,340],[90,340],[184,340],[420,500],[720,440],[1020,620],[1360,560],[1600,700],[1680,700],[1770,700],[1900,620]],
+          windZones: [
+            { x: 350, y: 120, w: 340, h: 360, fx: 135, fy: 0 },
+            { x: 880, y: 240, w: 380, h: 360, fx: -145, fy: 0 }
+          ],
+          drones: [{ x: 1180, y: 460, r: 19, speed: 2.3, rangeX: 90, rangeY: 90, phase: 0.5 }],
+          pickups: [{ x: 720, y: 320, type: 'core' }, { x: 1360, y: 440, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 24, name: 'Furnace Shaft', subtitle: 'BONUS 4 — Narrow vertical chimney climb under heavy gravity',
+          theme: 'solar', w: 1650, h: 1080, parTime: 35,
+          startPad: { x: 100, y: 920, w: 96 },
+          targetPad: { x: 1410, y: 240, w: 90 },
+          groundPts: [[0,920],[100,920],[196,920],[380,960],[580,740],[820,860],[1040,560],[1260,640],[1410,240],[1500,240],[1650,320]],
+          ceilingPts: [[0,540],[340,540],[560,360],[840,420],[1080,140],[1650,100]],
+          windZones: [{ x: 1160, y: 240, w: 150, h: 420, fx: 0, fy: -210 }],
+          pickups: [{ x: 580, y: 600, type: 'fuel' }, { x: 840, y: 620, type: 'core' }, { x: 1235, y: 380, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 25, name: 'Sentinel Nest', subtitle: 'BONUS 5 — Six synchronized hunter drones guard the valley',
+          theme: 'solar', w: 2050, h: 920, parTime: 36,
+          startPad: { x: 90, y: 600, w: 94 },
+          targetPad: { x: 1830, y: 580, w: 88 },
+          groundPts: [[0,600],[90,600],[184,600],[460,720],[780,620],[1120,740],[1480,620],[1830,580],[1918,580],[2050,500]],
+          drones: [
+            { x: 420, y: 380, r: 19, speed: 2.3, rangeX: 90, rangeY: 110, phase: 0 },
+            { x: 680, y: 440, r: 19, speed: 2.5, rangeX: 90, rangeY: 110, phase: 1.0 },
+            { x: 960, y: 360, r: 20, speed: 2.4, rangeX: 100, rangeY: 120, phase: 2.0 },
+            { x: 1240, y: 460, r: 20, speed: 2.6, rangeX: 100, rangeY: 110, phase: 3.0 },
+            { x: 1540, y: 380, r: 20, speed: 2.7, rangeX: 90, rangeY: 120, phase: 4.0 }
+          ],
+          pickups: [{ x: 780, y: 500, type: 'fuel' }, { x: 1120, y: 280, type: 'core' }, { x: 1480, y: 500, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 26, name: 'Piston Press', subtitle: 'BONUS 6 — Rapid-fire crushing gates in a tight reactor tube',
+          theme: 'solar', w: 2050, h: 900, parTime: 36,
+          startPad: { x: 90, y: 540, w: 92 },
+          targetPad: { x: 1830, y: 540, w: 88 },
+          groundPts: [[0,540],[90,540],[182,540],[420,660],[780,640],[1140,660],[1500,640],[1830,540],[1918,540],[2050,480]],
+          ceilingPts: [[0,180],[380,180],[760,220],[1140,180],[1520,220],[2050,180]],
+          movingObstacles: [
+            { x: 460, y: 340, w: 32, h: 150, speed: 2.7, rangeX: 0, rangeY: 115, phase: 0 },
+            { x: 820, y: 360, w: 32, h: 150, speed: 2.9, rangeX: 0, rangeY: 115, phase: 1.2 },
+            { x: 1180, y: 340, w: 32, h: 150, speed: 3.0, rangeX: 0, rangeY: 115, phase: 2.4 },
+            { x: 1540, y: 360, w: 32, h: 150, speed: 3.1, rangeX: 0, rangeY: 115, phase: 3.6 }
+          ],
+          pickups: [{ x: 640, y: 420, type: 'fuel' }, { x: 1000, y: 420, type: 'core' }, { x: 1360, y: 420, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 27, name: 'Icarus Dive', subtitle: 'BONUS 7 — Steep canyon drop with downward solar gusts',
+          theme: 'solar', w: 1950, h: 980, parTime: 34,
+          startPad: { x: 90, y: 260, w: 92 },
+          targetPad: { x: 1730, y: 800, w: 88 },
+          groundPts: [[0,260],[90,260],[182,260],[360,480],[640,440],[920,680],[1240,620],[1520,820],[1730,800],[1818,800],[1950,700]],
+          windZones: [
+            { x: 460, y: 120, w: 170, h: 340, fx: 0, fy: 130 },
+            { x: 1060, y: 260, w: 180, h: 380, fx: 0, fy: 140 }
+          ],
+          drones: [{ x: 1380, y: 660, r: 20, speed: 2.6, rangeX: 110, rangeY: 80, phase: 1.1 }],
+          pickups: [{ x: 640, y: 330, type: 'fuel' }, { x: 1240, y: 500, type: 'core' }]
+        }),
+        buildLevel({
+          id: 28, name: 'Twin Horizon', subtitle: 'BONUS 8 — Thread the razor gap between hovering barriers',
+          theme: 'solar', w: 2100, h: 940, parTime: 38,
+          startPad: { x: 90, y: 640, w: 92 },
+          targetPad: { x: 1880, y: 380, w: 86 },
+          groundPts: [[0,640],[90,640],[182,640],[440,780],[780,640],[1140,780],[1500,580],[1760,640],[1880,380],[1966,380],[2100,460]],
+          movingObstacles: [
+            { x: 560, y: 260, w: 120, h: 26, speed: 2.2, rangeX: 140, rangeY: 0, phase: 0 },
+            { x: 980, y: 420, w: 120, h: 26, speed: 2.5, rangeX: 150, rangeY: 0, phase: 1.6 },
+            { x: 1420, y: 300, w: 120, h: 26, speed: 2.7, rangeX: 140, rangeY: 0, phase: 3.1 }
+          ],
+          drones: [{ x: 1140, y: 620, r: 20, speed: 2.6, rangeX: 120, rangeY: 70, phase: 0.7 }],
+          pickups: [{ x: 780, y: 500, type: 'fuel' }, { x: 1140, y: 240, type: 'core' }, { x: 1500, y: 460, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 29, name: 'Event Horizon', subtitle: 'BONUS 9 — Extreme turbulence, drones & moving walls',
+          theme: 'solar', w: 2200, h: 980, parTime: 40,
+          startPad: { x: 90, y: 740, w: 90 },
+          targetPad: { x: 1980, y: 340, w: 84 },
+          groundPts: [[0,740],[90,740],[180,740],[420,840],[740,660],[1080,840],[1420,620],[1740,780],[1980,340],[2064,340],[2200,440]],
+          ceilingPts: [[0,130],[480,130],[920,210],[1380,140],[1820,200],[2200,130]],
+          windZones: [
+            { x: 430, y: 240, w: 140, h: 560, fx: 0, fy: -195 },
+            { x: 1120, y: 220, w: 220, h: 560, fx: -125, fy: 0 }
+          ],
+          movingObstacles: [
+            { x: 860, y: 380, w: 26, h: 165, speed: 2.8, rangeX: 0, rangeY: 125, phase: 0.4 },
+            { x: 1560, y: 360, w: 26, h: 165, speed: 3.0, rangeX: 0, rangeY: 125, phase: 2.1 }
+          ],
+          drones: [
+            { x: 640, y: 420, r: 20, speed: 2.6, rangeX: 95, rangeY: 110, phase: 0.2 },
+            { x: 1320, y: 440, r: 20, speed: 2.8, rangeX: 110, rangeY: 110, phase: 1.8 }
+          ],
+          pickups: [{ x: 500, y: 420, type: 'fuel' }, { x: 1080, y: 660, type: 'core' }, { x: 1420, y: 460, type: 'fuel' }]
+        }),
+        buildLevel({
+          id: 30, name: 'Solar Singularity', subtitle: 'BONUS 10 — The ultimate Moon Lander pilot trial!',
+          theme: 'solar', w: 2350, h: 1020, parTime: 44,
+          startPad: { x: 90, y: 780, w: 88 },
+          targetPad: { x: 2130, y: 320, w: 82 },
+          groundPts: [[0,780],[90,780],[178,780],[400,880],[700,660],[1020,880],[1360,620],[1680,840],[1960,540],[2130,320],[2212,320],[2350,420]],
+          ceilingPts: [[0,110],[450,110],[880,190],[1320,120],[1760,200],[2350,110]],
+          windZones: [
+            { x: 410, y: 240, w: 140, h: 600, fx: 0, fy: -200 },
+            { x: 1680, y: 220, w: 150, h: 580, fx: 0, fy: -205 }
+          ],
+          movingObstacles: [
+            { x: 840, y: 400, w: 26, h: 175, speed: 2.9, rangeX: 0, rangeY: 130, phase: 0 },
+            { x: 1480, y: 380, w: 26, h: 175, speed: 3.1, rangeX: 0, rangeY: 130, phase: 1.7 }
+          ],
+          drones: [
+            { x: 600, y: 420, r: 20, speed: 2.7, rangeX: 95, rangeY: 115, phase: 0.3 },
+            { x: 1160, y: 500, r: 20, speed: 2.9, rangeX: 115, rangeY: 115, phase: 1.4 },
+            { x: 1880, y: 360, r: 20, speed: 3.0, rangeX: 90, rangeY: 120, phase: 2.5 }
+          ],
+          pickups: [
+            { x: 480, y: 440, type: 'fuel' },
+            { x: 1020, y: 680, type: 'core' },
+            { x: 1360, y: 440, type: 'fuel' },
+            { x: 1755, y: 380, type: 'fuel' }
+          ]
+        })
+      ];
+
+      const UPGRADE_DEFS = [
+        { key: 'thruster', name: 'Ion Efficiency', desc: '-12% fuel burn per level', costs: [150, 320, 550] },
+        { key: 'tank', name: 'Cryo Fuel Tank', desc: '+15% max fuel capacity per level', costs: [140, 300, 520] },
+        { key: 'hull', name: 'Reinforced Hull', desc: '+15% safe speed & 1 Impact Shield', costs: [180, 360, 600] },
+        { key: 'gyro', name: 'Precision Gyro', desc: 'Sharper torque & auto-stabilizer', costs: [130, 280, 480] }
+      ];
+
+      /* =========================================================================
+       * 6. LEVEL THUMBNAIL RENDERER (CRISP MINI-MAPS FOR EVERY LEVEL)
+       * ========================================================================= */
+      function drawLevelThumbnail(canvasEl, lvl) {
+        if (!canvasEl || !lvl) return;
+        const w = canvasEl.width;
+        const h = canvasEl.height;
+        const g = canvasEl.getContext('2d');
+        const theme = THEMES[lvl.theme];
+
+        const sx = w / lvl.w;
+        const sy = h / lvl.h;
+
+        // Sky
+        const sky = g.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, theme.skyTop);
+        sky.addColorStop(1, theme.skyBottom);
+        g.fillStyle = sky;
+        g.fillRect(0, 0, w, h);
+
+        // Wind zones
+        for (const wz of lvl.windZones) {
+          g.fillStyle = wz.fy < 0 ? 'rgba(56, 189, 248, 0.22)' : 'rgba(251, 146, 60, 0.22)';
+          g.fillRect(wz.x * sx, wz.y * sy, Math.max(3, wz.w * sx), Math.max(4, wz.h * sy));
+        }
+
+        // Ceiling
+        if (lvl.ceiling) {
+          g.beginPath();
+          g.moveTo(0, 0);
+          for (const [x, y] of lvl.ceiling) g.lineTo(x * sx, y * sy);
+          g.lineTo(w, 0);
+          g.closePath();
+          g.fillStyle = theme.ceilingFill;
+          g.fill();
+          g.strokeStyle = theme.groundStroke;
+          g.lineWidth = 1;
+          g.stroke();
+        }
+
+        // Ground
+        g.beginPath();
+        g.moveTo(0, h);
+        for (const [x, y] of lvl.ground) g.lineTo(x * sx, y * sy);
+        g.lineTo(w, h);
+        g.closePath();
+        g.fillStyle = theme.groundFill;
+        g.fill();
+        g.strokeStyle = theme.groundStroke;
+        g.lineWidth = 1.4;
+        g.stroke();
+
+        // Static obstacles
+        g.fillStyle = theme.obstacleFill;
+        g.strokeStyle = theme.obstacleStroke;
+        g.lineWidth = 1;
+        for (const ob of lvl.obstacles) {
+          g.fillRect(ob.x * sx, ob.y * sy, Math.max(3, ob.w * sx), Math.max(3, ob.h * sy));
+          g.strokeRect(ob.x * sx, ob.y * sy, Math.max(3, ob.w * sx), Math.max(3, ob.h * sy));
+        }
+
+        // Moving obstacles
+        g.fillStyle = '#f43f5e';
+        for (const mo of lvl.movingObstacles) {
+          g.fillRect(mo.x * sx, mo.y * sy, Math.max(3, mo.w * sx), Math.max(3, mo.h * sy));
+        }
+
+        // Drones
+        for (const d of lvl.drones) {
+          g.beginPath();
+          g.arc(d.x * sx, d.y * sy, 2.8, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        // Start Pad (Amber/White marker)
+        g.fillStyle = '#e2e8f0';
+        g.fillRect(lvl.startPad.x * sx, lvl.startPad.y * sy - 2, Math.max(8, lvl.startPad.w * sx), 3);
+
+        // Target Pad (Glowing Emerald/Cyan marker + vertical beacon)
+        const tx = lvl.targetPad.x * sx;
+        const tw = Math.max(9, lvl.targetPad.w * sx);
+        const ty = lvl.targetPad.y * sy;
+        const beam = g.createLinearGradient(0, Math.max(0, ty - 24), 0, ty);
+        beam.addColorStop(0, 'rgba(16, 185, 129, 0)');
+        beam.addColorStop(1, 'rgba(16, 185, 129, 0.55)');
+        g.fillStyle = beam;
+        g.fillRect(tx, Math.max(0, ty - 24), tw, Math.min(24, ty));
+
+        g.fillStyle = '#10b981';
+        g.fillRect(tx, ty - 2.5, tw, 3.5);
+      }
+
+      /* =========================================================================
+       * 7. GAME ENGINE STATE & MULTIPLAYER CONTROLLER
+       * ========================================================================= */
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
+      let pendingScreenTimer = null;
+      function scheduleScreenTransition(nextScreen, delayMs) {
+        clearTimeout(pendingScreenTimer);
+        pendingScreenTimer = setTimeout(() => {
+          pendingScreenTimer = null;
+          if (game.screen === 'PLAYING') {
+            if (typeof nextScreen === 'function') nextScreen();
+            else setScreen(nextScreen);
+          }
+        }, delayMs);
+      }
+
+      const game = {
+        screen: 'TITLE',
+        mode: 'SOLO',
+        levelIndex: Math.max(0, Math.min(LEVELS.length - 1, (getActiveSlot().selectedLevel || 1) - 1)),
+        levelTime: 0,
+        simTime: 0,
+        shake: 0,
+        camera: { x: 0, y: 0, zoom: 1 },
+        lander: null,
+        pickupsState: [],
+        particles: [],
+        debris: [],
+        stars: [],
+        lastResult: null,
+        hsTab: 'TIMES', // 'TIMES' (per-level fastest time) or 'OVERALL'
+        multi: {
+          players: [
+            { name: 'PILOT 1', score: 0, attempts: 0, landed: false, lastLevelScore: 0 },
+            { name: 'PILOT 2', score: 0, attempts: 0, landed: false, lastLevelScore: 0 }
+          ],
+          currentPlayerIdx: 0,
+          startLevelIndex: 0,
+          roundsCount: 3,
+          currentRound: 0
+        }
+      };
+
+      for (let i = 0; i < 140; i++) {
+        game.stars.push({
+          x: Math.random(),
+          y: Math.random() * 0.82,
+          r: 0.7 + Math.random() * 1.7,
+          twinkle: Math.random() * Math.PI * 2,
+          speed: 0.8 + Math.random() * 2.2
+        });
+      }
+
+      const input = {
+        left: false,
+        right: false,
+        thrust: false
+      };
+
+      const keysDown = new Set();
+      window.addEventListener('keydown', (e) => {
+        sound.unlock();
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+          if (game.screen === 'PLAYING') e.preventDefault();
+        }
+        keysDown.add(e.code);
+        syncKeyboardInput();
+
+        if (e.code === 'Escape' || e.code === 'KeyP') {
+          if (game.screen === 'PLAYING') setScreen('PAUSED');
+          else if (game.screen === 'PAUSED') setScreen('PLAYING');
+        } else if (e.code === 'KeyR' && (game.screen === 'PLAYING' || game.screen === 'CRASHED')) {
+          startLevel(game.levelIndex);
+        } else if (e.code === 'Enter' && game.screen === 'CRASHED') {
+          startLevel(game.levelIndex);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keysDown.delete(e.code);
+        syncKeyboardInput();
+      });
+
+      function syncKeyboardInput() {
+        input.left = keysDown.has('ArrowLeft') || keysDown.has('KeyA');
+        input.right = keysDown.has('ArrowRight') || keysDown.has('KeyD');
+        input.thrust = keysDown.has('ArrowUp') || keysDown.has('KeyW') || keysDown.has('Space');
+      }
+
+      function bindTouchButton(id, key) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const activePointers = new Set();
+
+        const update = () => {
+          const active = activePointers.size > 0;
+          input[key] = active;
+          el.classList.toggle('active', active);
+        };
+
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          sound.unlock();
+          el.setPointerCapture(e.pointerId);
+          activePointers.add(e.pointerId);
+          update();
+        });
+
+        const release = (e) => {
+          activePointers.delete(e.pointerId);
+          update();
+        };
+        el.addEventListener('pointerup', release);
+        el.addEventListener('pointercancel', release);
+        el.addEventListener('lostpointercapture', release);
+      }
+
+      bindTouchButton('btn-touch-left', 'left');
+      bindTouchButton('btn-touch-right', 'right');
+      bindTouchButton('btn-touch-thrust', 'thrust');
+
+      ['pointerdown', 'touchstart', 'mousedown'].forEach(ev => {
+        window.addEventListener(ev, () => sound.unlock(), { passive: true });
+      });
+
+      /* =========================================================================
+       * 8. PHYSICS, COLLISIONS & LEVEL LOGIC
+       * ========================================================================= */
+      function getTerrainY(polyline, x) {
+        if (!polyline || polyline.length === 0) return null;
+        if (x <= polyline[0][0]) return polyline[0][1];
+        if (x >= polyline[polyline.length - 1][0]) return polyline[polyline.length - 1][1];
+        for (let i = 0; i < polyline.length - 1; i++) {
+          const [x1, y1] = polyline[i];
+          const [x2, y2] = polyline[i + 1];
+          if (x >= x1 && x <= x2) {
+            const t = (x2 === x1) ? 0 : (x - x1) / (x2 - x1);
+            return y1 + t * (y2 - y1);
+          }
+        }
+        return polyline[polyline.length - 1][1];
+      }
+
+      function getActiveUpgrades() {
+        if (game.mode === 'MULTI') {
+          return { thruster: 1, tank: 1, hull: 1, gyro: 1 };
+        }
+        return getActiveSlot().upgrades;
+      }
+
+      function getSafeLimits() {
+        const up = getActiveUpgrades();
+        const mult = 1 + up.hull * 0.14;
+        return {
+          maxVy: 122 * mult,
+          maxVx: 78 * mult,
+          maxAngle: 0.34
+        };
+      }
+
+      function selectMission(idx) {
+        const clamped = Math.max(0, Math.min(LEVELS.length - 1, idx));
+        const lvl = LEVELS[clamped];
+        if (!isLevelUnlocked(lvl.id)) return false;
+        game.levelIndex = clamped;
+        const slot = getActiveSlot();
+        slot.selectedLevel = lvl.id;
+        saveStorage();
+        return true;
+      }
+
+      function startLevel(idx) {
+        clearTimeout(pendingScreenTimer);
+        pendingScreenTimer = null;
+
+        const clamped = Math.max(0, Math.min(LEVELS.length - 1, idx));
+        if (game.mode === 'SOLO') {
+          selectMission(clamped);
+        } else {
+          game.levelIndex = clamped;
+        }
+
+        const lvl = LEVELS[game.levelIndex];
+        const up = getActiveUpgrades();
+        const maxFuel = Math.round(100 * (1 + up.tank * 0.15) * (lvl.fuelMult || 1));
+
+        game.levelTime = 0;
+        game.shake = 0;
+        game.particles = [];
+        game.debris = [];
+        game.lastResult = null;
+        game.pickupsState = lvl.pickups.map((p, i) => ({ ...p, id: i, collected: false }));
+
+        game.lander = {
+          x: lvl.startPad.x + lvl.startPad.w * 0.5,
+          y: lvl.startPad.y - 15,
+          vx: 0,
+          vy: 0,
+          angle: 0,
+          omega: 0,
+          fuel: maxFuel,
+          maxFuel,
+          alive: true,
+          landed: false,
+          hasTakenOff: false,
+          padHoldTime: 0,
+          shield: up.hull > 0 ? 1 : 0,
+          shieldFlash: 0,
+          coresCollected: 0,
+          thrusting: false
+        };
+
+        game.camera.x = game.lander.x;
+        game.camera.y = game.lander.y - 60;
+        game.camera.zoom = computeIdealZoom(lvl, false);
+
+        input.left = false;
+        input.right = false;
+        input.thrust = false;
+        keysDown.clear();
+
+        setScreen('PLAYING');
+        updateHud();
+      }
+
+      function computeIdealZoom(lvl, nearPad) {
+        const baseScale = Math.min(viewW / 960, viewH / 640);
+        const minZoom = Math.max(0.58, Math.min(1.05, baseScale));
+        return nearPad ? minZoom * 1.18 : minZoom;
+      }
+
+      function getDynamicObstacleRect(mo, t) {
+        const s = Math.sin(t * mo.speed + (mo.phase || 0));
+        return {
+          x: mo.x + s * (mo.rangeX || 0),
+          y: mo.y + s * (mo.rangeY || 0),
+          w: mo.w,
+          h: mo.h
+        };
+      }
+
+      function getDronePos(d, t) {
+        return {
+          x: d.x + Math.sin(t * d.speed + (d.phase || 0)) * (d.rangeX || 0),
+          y: d.y + Math.cos(t * d.speed * 0.85 + (d.phase || 0)) * (d.rangeY || 0),
+          r: d.r
+        };
+      }
+
+      function spawnParticles(x, y, vx, vy, color, count = 1, life = 0.5, size = 3) {
+        for (let i = 0; i < count; i++) {
+          game.particles.push({
+            x, y,
+            vx: vx + (Math.random() - 0.5) * 60,
+            vy: vy + (Math.random() - 0.5) * 60,
+            color,
+            life,
+            maxLife: life,
+            size: size * (0.7 + Math.random() * 0.6)
+          });
+        }
+      }
+
+      function triggerExplosion(reason) {
+        const l = game.lander;
+        if (!l || !l.alive || l.landed) return;
+        l.alive = false;
+        game.shake = 18;
+        sound.playExplosion();
+
+        const colors = ['#ffffff', '#fbbf24', '#f97316', '#f43f5e', '#94a3b8'];
+        for (let i = 0; i < 64; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 40 + Math.random() * 260;
+          game.particles.push({
+            x: l.x, y: l.y,
+            vx: Math.cos(ang) * spd + l.vx * 0.3,
+            vy: Math.sin(ang) * spd + l.vy * 0.3,
+            color: colors[i % colors.length],
+            life: 0.45 + Math.random() * 0.65,
+            maxLife: 1.1,
+            size: 2.5 + Math.random() * 5
+          });
+        }
+
+        for (let i = 0; i < 10; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 60 + Math.random() * 180;
+          game.debris.push({
+            x: l.x, y: l.y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 40,
+            angle: Math.random() * Math.PI * 2,
+            omega: (Math.random() - 0.5) * 12,
+            len: 7 + Math.random() * 9
+          });
+        }
+
+        game.lastResult = {
+          success: false,
+          reason,
+          timeSec: game.levelTime,
+          speed: Math.round(Math.hypot(l.vx, l.vy)),
+          angleDeg: Math.round(Math.abs(l.angle * 180 / Math.PI))
+        };
+
+        scheduleScreenTransition(() => {
+          if (game.mode === 'MULTI') {
+            handleMultiplayerTurnEnd(false, 0);
+          } else {
+            setScreen('CRASHED');
+          }
+        }, 900);
+      }
+
+      function triggerVictory() {
+        const l = game.lander;
+        const lvl = LEVELS[game.levelIndex];
+        if (!l || !l.alive || l.landed) return;
+        l.landed = true;
+        l.vx = 0; l.vy = 0; l.omega = 0; l.angle = 0;
+        l.y = lvl.targetPad.y - 15;
+        sound.playVictory();
+
+        for (let i = 0; i < 36; i++) {
+          const ang = -Math.PI + Math.random() * Math.PI;
+          const spd = 50 + Math.random() * 170;
+          game.particles.push({
+            x: l.x + (Math.random() - 0.5) * 28,
+            y: l.y + 12,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 30,
+            color: i % 2 === 0 ? '#38bdf8' : '#10b981',
+            life: 0.6 + Math.random() * 0.5,
+            maxLife: 1.1,
+            size: 3 + Math.random() * 3
+          });
+        }
+
+        const padCenter = lvl.targetPad.x + lvl.targetPad.w * 0.5;
+        const centerDist = Math.abs(l.x - padCenter);
+        const precisionPct = Math.max(0, 1 - centerDist / (lvl.targetPad.w * 0.5));
+        const fuelPct = l.fuel / l.maxFuel;
+
+        const baseScore = 1000 + lvl.id * 150;
+        const fuelBonus = Math.round(fuelPct * 800);
+        const precisionBonus = Math.round(precisionPct * 500);
+        const timeBonus = Math.max(0, Math.round((lvl.parTime * 1.6 - game.levelTime) * 25));
+        const coreBonus = l.coresCollected * 400;
+        const totalLevelScore = baseScore + fuelBonus + precisionBonus + timeBonus + coreBonus;
+
+        let stars = 1;
+        if (fuelPct >= 0.25 && game.levelTime <= lvl.parTime * 1.5) stars = 2;
+        if (fuelPct >= 0.40 && (l.coresCollected > 0 || precisionPct >= 0.62)) stars = 3;
+
+        const rating = precisionPct > 0.78 ? 'BULLSEYE' : (fuelPct > 0.45 ? 'SMOOTH' : 'SOLID');
+        const creditsEarned = 45 + lvl.id * 12 + stars * 25 + l.coresCollected * 35;
+
+        const activePilot = game.mode === 'MULTI'
+          ? game.multi.players[game.multi.currentPlayerIdx].name
+          : getActiveSlot().pilotName;
+
+        const finalTime = Math.max(0.1, Math.round(game.levelTime * 100) / 100);
+        const isNewTimeRecord = recordLevelTime(lvl.id, activePilot, finalTime);
+        const bestEntry = store.levelBestTimes[lvl.id];
+
+        game.lastResult = {
+          success: true,
+          rating,
+          stars,
+          totalLevelScore,
+          fuelBonus,
+          precisionBonus,
+          timeBonus,
+          coreBonus,
+          creditsEarned,
+          finalTime,
+          isNewTimeRecord,
+          bestTime: bestEntry ? bestEntry.time : finalTime,
+          bestHolder: bestEntry ? bestEntry.name : activePilot,
+          fuelLeftPct: Math.round(fuelPct * 100)
+        };
+
+        if (game.mode === 'SOLO') {
+          const slot = getActiveSlot();
+          const prev = slot.levelRecords[lvl.id] || { stars: 0, bestScore: 0, bestTime: null };
+          slot.levelRecords[lvl.id] = {
+            stars: Math.max(prev.stars, stars),
+            bestScore: Math.max(prev.bestScore, totalLevelScore),
+            bestTime: prev.bestTime ? Math.min(prev.bestTime, finalTime) : finalTime
+          };
+          slot.totalScore = Object.values(slot.levelRecords).reduce((acc, r) => acc + (r.bestScore || 0), 0);
+          slot.credits += creditsEarned;
+
+          // Auto-unlock bonus worlds if star threshold reached
+          if (!slot.bonusUnlocked && getTotalStars(slot) >= BONUS_UNLOCK_STARS) {
+            slot.bonusUnlocked = true;
+            showToast('BONUS SECTOR (MISSIONS 21–30) UNLOCKED!', 3200);
+          }
+
+          if (lvl.id < LEVELS.length && isLevelUnlocked(lvl.id + 1, slot)) {
+            slot.selectedLevel = lvl.id + 1;
+          }
+          slot.updatedAt = Date.now();
+          saveStorage();
+          recordHighScore(slot.pilotName, slot.totalScore, 'SOLO', lvl.id);
+
+          scheduleScreenTransition('LEVEL_COMPLETE', 520);
+        } else {
+          scheduleScreenTransition(() => handleMultiplayerTurnEnd(true, totalLevelScore), 520);
+        }
+      }
+
+      function handleMultiplayerTurnEnd(success, levelScore) {
+        const mp = game.multi;
+        const p = mp.players[mp.currentPlayerIdx];
+        p.attempts++;
+        p.landed = success;
+        p.lastLevelScore = levelScore;
+        p.score += levelScore;
+
+        if (p.score > 0) {
+          recordHighScore(p.name, p.score, 'MULTI', game.levelIndex + 1);
+        }
+
+        if (mp.currentPlayerIdx + 1 < mp.players.length) {
+          mp.currentPlayerIdx++;
+          setScreen('TURN_TRANSITION');
+        } else {
+          mp.currentPlayerIdx = 0;
+          mp.currentRound++;
+          if (mp.currentRound >= mp.roundsCount || (mp.startLevelIndex + mp.currentRound) >= LEVELS.length) {
+            setScreen('MULTI_SUMMARY');
+          } else {
+            game.levelIndex = mp.startLevelIndex + mp.currentRound;
+            setScreen('TURN_TRANSITION');
+          }
+        }
+      }
+
+      function updatePhysics(dt) {
+        game.simTime += dt;
+
+        for (let i = game.particles.length - 1; i >= 0; i--) {
+          const p = game.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) game.particles.splice(i, 1);
+        }
+
+        const lvl = LEVELS[game.levelIndex];
+        const theme = THEMES[lvl.theme];
+
+        for (let i = 0; i < game.debris.length; i++) {
+          const d = game.debris[i];
+          d.vy += theme.gravity * dt;
+          d.x += d.vx * dt;
+          d.y += d.vy * dt;
+          d.angle += d.omega * dt;
+          const gy = getTerrainY(lvl.ground, d.x);
+          if (d.y > gy - 3) {
+            d.y = gy - 3;
+            d.vy *= -0.35;
+            d.vx *= 0.65;
+            d.omega *= 0.6;
+          }
+        }
+
+        if (game.shake > 0) {
+          game.shake = Math.max(0, game.shake - dt * 32);
+        }
+
+        const l = game.lander;
+        if (!l || !l.alive || l.landed) {
+          sound.stopAllLoops();
+          return;
+        }
+
+        if (l.shieldFlash > 0) l.shieldFlash = Math.max(0, l.shieldFlash - dt * 2.5);
+
+        const up = getActiveUpgrades();
+        const rotAccel = 5.4 + up.gyro * 0.7;
+        const maxOmega = 2.9 + up.gyro * 0.25;
+        const damping = 0.88 - up.gyro * 0.04;
+
+        let rcsActive = false;
+        if (l.hasTakenOff || input.thrust) {
+          if (input.left) {
+            l.omega = Math.max(-maxOmega, l.omega - rotAccel * dt);
+            rcsActive = true;
+          } else if (input.right) {
+            l.omega = Math.min(maxOmega, l.omega + rotAccel * dt);
+            rcsActive = true;
+          } else {
+            l.omega *= Math.pow(damping, dt * 60);
+            if (Math.abs(l.omega) < 0.02) l.omega = 0;
+          }
+          l.angle += l.omega * dt;
+          if (l.angle > Math.PI) l.angle -= Math.PI * 2;
+          if (l.angle < -Math.PI) l.angle += Math.PI * 2;
+        }
+        sound.setRcs(rcsActive && l.hasTakenOff);
+
+        const thrustPower = 375;
+        const burnRate = 11.5 * Math.pow(0.88, up.thruster);
+        l.thrusting = input.thrust && l.fuel > 0;
+
+        if (l.thrusting) {
+          l.hasTakenOff = true;
+          l.fuel = Math.max(0, l.fuel - burnRate * dt);
+          l.vx += Math.sin(l.angle) * thrustPower * dt;
+          l.vy -= Math.cos(l.angle) * thrustPower * dt;
+
+          const ex = l.x - Math.sin(l.angle) * 16;
+          const ey = l.y + Math.cos(l.angle) * 16;
+          const pvx = l.vx - Math.sin(l.angle) * 210;
+          const pvy = l.vy + Math.cos(l.angle) * 210;
+          spawnParticles(ex, ey, pvx, pvy, Math.random() > 0.35 ? '#fbbf24' : '#38bdf8', 2, 0.26, 3.2);
+        }
+        sound.setThrust(l.thrusting, 1);
+
+        if (l.hasTakenOff) {
+          game.levelTime += dt;
+          l.vy += theme.gravity * dt;
+
+          for (const wz of lvl.windZones) {
+            if (l.x >= wz.x && l.x <= wz.x + wz.w && l.y >= wz.y && l.y <= wz.y + wz.h) {
+              l.vx += wz.fx * dt;
+              l.vy += wz.fy * dt;
+            }
+          }
+
+          l.vx *= Math.pow(0.996, dt * 60);
+          l.vy *= Math.pow(0.998, dt * 60);
+
+          l.x += l.vx * dt;
+          l.y += l.vy * dt;
+        }
+
+        if (l.x < 18) { l.x = 18; l.vx = Math.max(0, l.vx * -0.3); }
+        if (l.x > lvl.w - 18) { l.x = lvl.w - 18; l.vx = Math.min(0, l.vx * -0.3); }
+        if (l.y < 18) { l.y = 18; l.vy = Math.max(0, l.vy * -0.3); }
+
+        for (const p of game.pickupsState) {
+          if (p.collected) continue;
+          if (Math.hypot(l.x - p.x, l.y - p.y) < 30) {
+            p.collected = true;
+            if (p.type === 'fuel') {
+              l.fuel = Math.min(l.maxFuel, l.fuel + l.maxFuel * 0.28);
+              sound.playPickup(false);
+              spawnParticles(p.x, p.y, 0, 0, '#38bdf8', 14, 0.45, 3);
+              showToast('+28% FUEL', 1100);
+            } else {
+              l.coresCollected++;
+              sound.playPickup(true);
+              spawnParticles(p.x, p.y, 0, 0, '#fbbf24', 18, 0.55, 3.5);
+              showToast('DATA CORE +400', 1100);
+            }
+          }
+        }
+
+        const cos = Math.cos(l.angle);
+        const sin = Math.sin(l.angle);
+        const localPts = [
+          { x: 0, y: -15, foot: false },
+          { x: -11, y: 2, foot: false },
+          { x: 11, y: 2, foot: false },
+          { x: -13, y: 15, foot: true },
+          { x: 13, y: 15, foot: true }
+        ];
+        const worldPts = localPts.map(pt => ({
+          x: l.x + pt.x * cos - pt.y * sin,
+          y: l.y + pt.x * sin + pt.y * cos,
+          foot: pt.foot
+        }));
+
+        const handleImpact = (reason, bounceNx, bounceNy) => {
+          const speed = Math.hypot(l.vx, l.vy);
+          if (l.shield > 0 && speed < 230) {
+            l.shield--;
+            l.shieldFlash = 1;
+            l.vx = l.vx * 0.35 + bounceNx * 85;
+            l.vy = l.vy * 0.35 + bounceNy * 85;
+            l.omega *= 0.3;
+            game.shake = 8;
+            sound.playShieldBounce();
+            spawnParticles(l.x, l.y, bounceNx * 90, bounceNy * 90, '#38bdf8', 16, 0.4, 3);
+            showToast('HULL SHIELD ABSORBED IMPACT!', 1400);
+            return false;
+          }
+          triggerExplosion(reason);
+          return true;
+        };
+
+        const tp = lvl.targetPad;
+        const leftFoot = worldPts[3];
+        const rightFoot = worldPts[4];
+        const onTargetHoriz = (leftFoot.x >= tp.x - 5 && rightFoot.x <= tp.x + tp.w + 5);
+        const touchingTargetY = (leftFoot.y >= tp.y - 2 || rightFoot.y >= tp.y - 2);
+
+        if (l.hasTakenOff && onTargetHoriz && touchingTargetY && l.y < tp.y + 10) {
+          const limits = getSafeLimits();
+          const safeVy = l.vy <= limits.maxVy;
+          const safeVx = Math.abs(l.vx) <= limits.maxVx;
+          const safeAng = Math.abs(l.angle) <= limits.maxAngle;
+
+          if (safeVy && safeVx && safeAng) {
+            l.y = tp.y - 15;
+            l.vy = Math.min(0, l.vy);
+            l.vx *= 0.72;
+            l.angle *= 0.75;
+            l.omega = 0;
+            l.padHoldTime += dt;
+            if (l.padHoldTime >= 0.25 || (Math.abs(l.vx) < 12 && !l.thrusting)) {
+              triggerVictory();
+              return;
+            }
+          } else {
+            let reason = 'Hard landing!';
+            if (!safeAng) reason = 'Tilted too steeply on touchdown!';
+            else if (!safeVy) reason = 'Vertical speed too high!';
+            else if (!safeVx) reason = 'Horizontal drift too fast!';
+            if (handleImpact(reason, 0, -1)) return;
+            l.y = tp.y - 20;
+          }
+        } else {
+          l.padHoldTime = 0;
+        }
+
+        const sp = lvl.startPad;
+        const onStartHoriz = (leftFoot.x >= sp.x - 4 && rightFoot.x <= sp.x + sp.w + 4);
+        if (onStartHoriz && (leftFoot.y >= sp.y - 2 || rightFoot.y >= sp.y - 2) && l.y < sp.y + 10) {
+          const limits = getSafeLimits();
+          if (l.vy <= limits.maxVy && Math.abs(l.vx) <= limits.maxVx && Math.abs(l.angle) <= limits.maxAngle) {
+            l.y = sp.y - 15;
+            if (l.vy > 0) l.vy = 0;
+            l.vx *= 0.8;
+            l.angle *= 0.8;
+            l.omega = 0;
+          } else if (l.hasTakenOff) {
+            if (handleImpact('Crashed on launch pad!', 0, -1)) return;
+            l.y = sp.y - 20;
+          }
+        }
+
+        for (const pt of worldPts) {
+          if (pt.foot && (onTargetHoriz || onStartHoriz)) continue;
+          const gy = getTerrainY(lvl.ground, pt.x);
+          if (pt.y >= gy) {
+            if (handleImpact('Terrain collision!', 0, -1)) return;
+            l.y -= (pt.y - gy + 6);
+            break;
+          }
+          if (lvl.ceiling) {
+            const cy = getTerrainY(lvl.ceiling, pt.x);
+            if (pt.y <= cy) {
+              if (handleImpact('Ceiling collision!', 0, 1)) return;
+              l.y += (cy - pt.y + 6);
+              break;
+            }
+          }
+        }
+
+        for (const ob of lvl.obstacles) {
+          for (const pt of worldPts) {
+            if (pt.x >= ob.x && pt.x <= ob.x + ob.w && pt.y >= ob.y && pt.y <= ob.y + ob.h) {
+              const nx = l.x < ob.x + ob.w * 0.5 ? -1 : 1;
+              if (handleImpact('Structure impact!', nx, -0.5)) return;
+              l.x += nx * 10;
+              break;
+            }
+          }
+        }
+
+        for (const mo of lvl.movingObstacles) {
+          const r = getDynamicObstacleRect(mo, game.simTime);
+          for (const pt of worldPts) {
+            if (pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h) {
+              const nx = l.x < r.x + r.w * 0.5 ? -1 : 1;
+              if (handleImpact('Hit moving barrier!', nx, -0.5)) return;
+              l.x += nx * 12;
+              break;
+            }
+          }
+        }
+
+        for (const d of lvl.drones) {
+          const dp = getDronePos(d, game.simTime);
+          if (Math.hypot(l.x - dp.x, l.y - dp.y) < dp.r + 14) {
+            const dx = l.x - dp.x;
+            const dy = l.y - dp.y;
+            const len = Math.hypot(dx, dy) || 1;
+            if (handleImpact('Intercepted by patrol drone!', dx / len, dy / len)) return;
+          }
+        }
+
+        const distToPad = Math.hypot(
+          l.x - (tp.x + tp.w * 0.5),
+          l.y - tp.y
+        );
+        const targetZoom = computeIdealZoom(lvl, distToPad < 260);
+        game.camera.zoom += (targetZoom - game.camera.zoom) * Math.min(1, dt * 3.2);
+
+        const lookX = l.x + l.vx * 0.42;
+        const lookY = l.y + l.vy * 0.28 - 24;
+        game.camera.x += (lookX - game.camera.x) * Math.min(1, dt * 5.2);
+        game.camera.y += (lookY - game.camera.y) * Math.min(1, dt * 5.2);
+
+        const halfW = (viewW * 0.5) / game.camera.zoom;
+        const halfH = (viewH * 0.5) / game.camera.zoom;
+        if (lvl.w > halfW * 2) {
+          game.camera.x = Math.max(halfW, Math.min(lvl.w - halfW, game.camera.x));
+        } else {
+          game.camera.x = lvl.w * 0.5;
+        }
+        if (lvl.h > halfH * 2) {
+          game.camera.y = Math.max(halfH, Math.min(lvl.h - halfH, game.camera.y));
+        } else {
+          game.camera.y = lvl.h * 0.5;
+        }
+      }
+
+      /* =========================================================================
+       * 9. CANVAS RENDERER (SHARP VECTOR SCI-FI VISUALS)
+       * ========================================================================= */
+      function renderScene() {
+        const lvl = LEVELS[game.levelIndex] || LEVELS[0];
+        const theme = THEMES[lvl.theme];
+
+        const sky = ctx.createLinearGradient(0, 0, 0, viewH);
+        sky.addColorStop(0, theme.skyTop);
+        sky.addColorStop(1, theme.skyBottom);
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        for (const s of game.stars) {
+          const alpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(game.simTime * s.speed + s.twinkle));
+          ctx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(s.x * viewW, s.y * viewH, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        drawBackdrop(lvl.theme);
+
+        ctx.save();
+        const shakeX = game.shake > 0 ? (Math.random() - 0.5) * game.shake : 0;
+        const shakeY = game.shake > 0 ? (Math.random() - 0.5) * game.shake : 0;
+
+        ctx.translate(viewW * 0.5 + shakeX, viewH * 0.5 + shakeY);
+        ctx.scale(game.camera.zoom, game.camera.zoom);
+        ctx.translate(-game.camera.x, -game.camera.y);
+
+        for (const wz of lvl.windZones) {
+          ctx.save();
+          ctx.fillStyle = wz.fy < 0 ? 'rgba(56, 189, 248, 0.09)' : 'rgba(251, 146, 60, 0.09)';
+          ctx.fillRect(wz.x, wz.y, wz.w, wz.h);
+          ctx.strokeStyle = wz.fy < 0 ? 'rgba(56, 189, 248, 0.4)' : 'rgba(251, 146, 60, 0.4)';
+          ctx.lineWidth = 1.6;
+          const mag = Math.hypot(wz.fx, wz.fy) || 1;
+          const dx = (wz.fx / mag) * 28;
+          const dy = (wz.fy / mag) * 28;
+          const count = Math.max(5, Math.floor((wz.w * wz.h) / 14000));
+          for (let i = 0; i < count; i++) {
+            const phase = ((game.simTime * 1.4 + i * 0.37) % 1);
+            const px = wz.x + ((i * 73) % Math.max(20, wz.w - 20)) + 10 + (wz.fx !== 0 ? phase * wz.w * 0.45 : 0);
+            const py = wz.y + ((i * 97) % Math.max(20, wz.h - 20)) + 10 + (wz.fy !== 0 ? (wz.fy < 0 ? (1 - phase) : phase) * wz.h * 0.45 : 0);
+            const wx = wz.x + ((px - wz.x) % wz.w);
+            const wy = wz.y + ((py - wz.y) % wz.h);
+            ctx.beginPath();
+            ctx.moveTo(wx, wy);
+            ctx.lineTo(wx + dx, wy + dy);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        if (lvl.ceiling) {
+          ctx.beginPath();
+          ctx.moveTo(lvl.ceiling[0][0], -400);
+          for (const [x, y] of lvl.ceiling) ctx.lineTo(x, y);
+          ctx.lineTo(lvl.ceiling[lvl.ceiling.length - 1][0], -400);
+          ctx.closePath();
+          ctx.fillStyle = theme.ceilingFill;
+          ctx.fill();
+          ctx.strokeStyle = theme.groundStroke;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(lvl.ground[0][0], lvl.h + 500);
+        for (const [x, y] of lvl.ground) ctx.lineTo(x, y);
+        ctx.lineTo(lvl.ground[lvl.ground.length - 1][0], lvl.h + 500);
+        ctx.closePath();
+        const gGrad = ctx.createLinearGradient(0, 200, 0, lvl.h);
+        gGrad.addColorStop(0, theme.groundFill);
+        gGrad.addColorStop(1, '#060913');
+        ctx.fillStyle = gGrad;
+        ctx.fill();
+        ctx.strokeStyle = theme.groundStroke;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        for (const ob of lvl.obstacles) {
+          ctx.fillStyle = theme.obstacleFill;
+          ctx.strokeStyle = theme.obstacleStroke;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(ob.x, ob.y, ob.w, ob.h, 6);
+          ctx.fill();
+          ctx.stroke();
+
+          if (ob.style === 'building') {
+            ctx.fillStyle = 'rgba(125, 211, 252, 0.28)';
+            for (let wy = ob.y + 14; wy < ob.y + ob.h - 14; wy += 22) {
+              for (let wx = ob.x + 12; wx < ob.x + ob.w - 14; wx += 20) {
+                ctx.fillRect(wx, wy, 10, 11);
+              }
+            }
+          } else if (ob.style === 'pylon') {
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+            ctx.beginPath();
+            ctx.moveTo(ob.x + ob.w * 0.5, ob.y + 10);
+            ctx.lineTo(ob.x + ob.w * 0.5, ob.y + ob.h - 10);
+            ctx.stroke();
+          }
+        }
+
+        for (const mo of lvl.movingObstacles) {
+          const r = getDynamicObstacleRect(mo, game.simTime);
+          ctx.save();
+          ctx.shadowColor = '#f43f5e';
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = '#3f1224';
+          ctx.strokeStyle = '#fb7185';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.roundRect(r.x, r.y, r.w, r.h, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (const d of lvl.drones) {
+          const dp = getDronePos(d, game.simTime);
+          ctx.save();
+          ctx.translate(dp.x, dp.y);
+          ctx.shadowColor = '#f43f5e';
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = '#1e1b2e';
+          ctx.strokeStyle = '#f43f5e';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, dp.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          const eyeR = 5 + Math.sin(game.simTime * 7) * 1.5;
+          ctx.fillStyle = '#fda4af';
+          ctx.beginPath();
+          ctx.arc(0, 0, eyeR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        drawPad(lvl.startPad, false);
+        drawPad(lvl.targetPad, true);
+
+        for (const p of game.pickupsState) {
+          if (p.collected) continue;
+          const bob = Math.sin(game.simTime * 3.5 + p.id) * 5;
+          ctx.save();
+          ctx.translate(p.x, p.y + bob);
+          if (p.type === 'fuel') {
+            ctx.shadowColor = '#38bdf8';
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = 'rgba(14, 165, 233, 0.25)';
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(-11, -13, 22, 26, 5);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#e0f2fe';
+            ctx.font = 'bold 11px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('F', 0, 1);
+          } else {
+            ctx.shadowColor = '#fbbf24';
+            ctx.shadowBlur = 16;
+            ctx.rotate(game.simTime * 1.6);
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(0, -13); ctx.lineTo(11, 0); ctx.lineTo(0, 13); ctx.lineTo(-11, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        for (const p of game.particles) {
+          const alpha = Math.max(0, p.life / p.maxLife);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * alpha + 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (const d of game.debris) {
+          ctx.save();
+          ctx.translate(d.x, d.y);
+          ctx.rotate(d.angle);
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-d.len * 0.5, 0);
+          ctx.lineTo(d.len * 0.5, 0);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (game.lander && game.lander.alive) {
+          drawLander(game.lander);
+        }
+
+        ctx.restore();
+
+        if (game.screen === 'PLAYING' && game.lander && game.lander.alive) {
+          drawOffscreenTargetIndicator(lvl.targetPad);
+        }
+      }
+
+      function drawBackdrop(themeKey) {
+        ctx.save();
+        if (themeKey === 'moon') {
+          const ex = viewW * 0.78;
+          const ey = viewH * 0.24;
+          const r = Math.min(viewW, viewH) * 0.085;
+          const g = ctx.createRadialGradient(ex - r * 0.3, ey - r * 0.3, r * 0.1, ex, ey, r);
+          g.addColorStop(0, '#60a5fa');
+          g.addColorStop(0.55, '#1d4ed8');
+          g.addColorStop(1, '#09142b');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(ex, ey, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(147, 197, 253, 0.35)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else if (themeKey === 'mars') {
+          const sx = viewW * 0.22;
+          const sy = viewH * 0.22;
+          const g = ctx.createRadialGradient(sx, sy, 6, sx, sy, 95);
+          g.addColorStop(0, 'rgba(254, 215, 170, 0.85)');
+          g.addColorStop(0.4, 'rgba(249, 115, 22, 0.25)');
+          g.addColorStop(1, 'rgba(249, 115, 22, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 95, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (themeKey === 'citadel') {
+          const px = viewW * 0.76;
+          const py = viewH * 0.22;
+          const r = Math.min(viewW, viewH) * 0.09;
+          ctx.fillStyle = 'rgba(139, 92, 246, 0.25)';
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(196, 181, 253, 0.38)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(px, py, r * 1.9, r * 0.35, -0.22, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (themeKey === 'solar') {
+          const sx = viewW * 0.75;
+          const sy = viewH * 0.20;
+          const r = Math.min(viewW, viewH) * 0.11;
+          const g = ctx.createRadialGradient(sx, sy, r * 0.2, sx, sy, r * 1.8);
+          g.addColorStop(0, '#fef08a');
+          g.addColorStop(0.45, 'rgba(245, 158, 11, 0.5)');
+          g.addColorStop(1, 'rgba(245, 158, 11, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(sx, sy, r * 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawPad(pad, isTarget) {
+        const l = game.lander;
+        let color = isTarget ? '#38bdf8' : '#64748b';
+
+        if (isTarget && l && l.alive) {
+          const limits = getSafeLimits();
+          const safe = l.vy <= limits.maxVy && Math.abs(l.vx) <= limits.maxVx && Math.abs(l.angle) <= limits.maxAngle;
+          color = safe ? '#10b981' : '#f59e0b';
+        }
+
+        ctx.save();
+        if (isTarget) {
+          const beam = ctx.createLinearGradient(0, pad.y - 110, 0, pad.y);
+          beam.addColorStop(0, 'rgba(56, 189, 248, 0)');
+          beam.addColorStop(1, color === '#10b981' ? 'rgba(16, 185, 129, 0.22)' : 'rgba(56, 189, 248, 0.16)');
+          ctx.fillStyle = beam;
+          ctx.fillRect(pad.x + 6, pad.y - 110, pad.w - 12, 110);
+
+          const pulse = (game.simTime * 1.8) % 1;
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = 1 - pulse;
+          ctx.lineWidth = 2.5;
+          const cy = pad.y - 54 + pulse * 26;
+          const cx = pad.x + pad.w * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(cx - 12, cy - 6);
+          ctx.lineTo(cx, cy + 4);
+          ctx.lineTo(cx + 12, cy - 6);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(pad.x, pad.y - 5, pad.w, 10, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(pad.x + 6, pad.y - 6, 3.5, 0, Math.PI * 2);
+        ctx.arc(pad.x + pad.w - 6, pad.y - 6, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = isTarget ? color : '#94a3b8';
+        ctx.font = '700 10px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(isTarget ? 'TARGET PAD' : 'LAUNCH', pad.x + pad.w * 0.5, pad.y + 18);
+        ctx.restore();
+      }
+
+      function drawLander(l) {
+        ctx.save();
+        ctx.translate(l.x, l.y);
+
+        if (l.shield > 0 || l.shieldFlash > 0) {
+          ctx.strokeStyle = l.shieldFlash > 0
+            ? `rgba(56, 189, 248, ${0.4 + l.shieldFlash * 0.6})`
+            : 'rgba(56, 189, 248, 0.25)';
+          ctx.lineWidth = l.shieldFlash > 0 ? 3 : 1.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.rotate(l.angle);
+
+        if (l.thrusting) {
+          const flicker = 18 + Math.random() * 14;
+          const grad = ctx.createLinearGradient(0, 12, 0, 12 + flicker);
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.35, '#fbbf24');
+          grad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(-6, 12);
+          ctx.lineTo(0, 12 + flicker);
+          ctx.lineTo(6, 12);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        if (l.hasTakenOff && input.left) {
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.8)';
+          ctx.beginPath(); ctx.moveTo(10, -7); ctx.lineTo(19, -9); ctx.lineTo(19, -5); ctx.closePath(); ctx.fill();
+        }
+        if (l.hasTakenOff && input.right) {
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.8)';
+          ctx.beginPath(); ctx.moveTo(-10, -7); ctx.lineTo(-19, -9); ctx.lineTo(-19, -5); ctx.closePath(); ctx.fill();
+        }
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-8, 6); ctx.lineTo(-13, 15); ctx.moveTo(-16, 15); ctx.lineTo(-10, 15);
+        ctx.moveTo(8, 6); ctx.lineTo(13, 15); ctx.moveTo(10, 15); ctx.lineTo(16, 15);
+        ctx.stroke();
+
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.moveTo(-5, 9); ctx.lineTo(5, 9); ctx.lineTo(7, 13); ctx.lineTo(-7, 13);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(0, -16);
+        ctx.lineTo(11, -2);
+        ctx.lineTo(9, 9);
+        ctx.lineTo(-9, 9);
+        ctx.lineTo(-11, -2);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#0ea5e9';
+        ctx.beginPath();
+        ctx.moveTo(0, -16);
+        ctx.lineTo(4.5, -2);
+        ctx.lineTo(3.5, 9);
+        ctx.lineTo(-3.5, 9);
+        ctx.lineTo(-4.5, -2);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(0, -3, 4.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawOffscreenTargetIndicator(tp) {
+        const tx = tp.x + tp.w * 0.5;
+        const ty = tp.y - 20;
+        const sx = (tx - game.camera.x) * game.camera.zoom + viewW * 0.5;
+        const sy = (ty - game.camera.y) * game.camera.zoom + viewH * 0.5;
+        const margin = 42;
+
+        if (sx >= margin && sx <= viewW - margin && sy >= margin + 48 && sy <= viewH - margin - 60) {
+          return;
+        }
+
+        const cx = viewW * 0.5;
+        const cy = viewH * 0.5;
+        const ang = Math.atan2(sy - cy, sx - cx);
+        const px = Math.max(margin, Math.min(viewW - margin, cx + Math.cos(ang) * (viewW * 0.42)));
+        const py = Math.max(margin + 56, Math.min(viewH - margin - 90, cy + Math.sin(ang) * (viewH * 0.36)));
+
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(ang);
+        ctx.fillStyle = '#38bdf8';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(12, 0);
+        ctx.lineTo(-8, -7);
+        ctx.lineTo(-4, 0);
+        ctx.lineTo(-8, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      /* =========================================================================
+       * 10. HUD & UI SCREEN RENDERING (STRICT SINGLE-OVERLAY STATE MACHINE)
+       * ========================================================================= */
+      function updateHud() {
+        const l = game.lander;
+        if (!l) return;
+        const lvl = LEVELS[game.levelIndex];
+        const limits = getSafeLimits();
+
+        const pilotName = game.mode === 'MULTI'
+          ? game.multi.players[game.multi.currentPlayerIdx].name
+          : getActiveSlot().pilotName;
+
+        document.getElementById('hud-pilot-label').textContent = pilotName;
+        document.getElementById('hud-level-val').textContent = `LVL ${lvl.id}/${LEVELS.length}`;
+        document.getElementById('hud-time-val').textContent = `${game.levelTime.toFixed(2)}s`;
+
+        const fuelPct = Math.round((l.fuel / l.maxFuel) * 100);
+        const fill = document.getElementById('hud-fuel-fill');
+        fill.style.width = `${fuelPct}%`;
+        fill.classList.toggle('low', fuelPct <= 25);
+        document.getElementById('hud-fuel-pct').textContent = `${fuelPct}%`;
+
+        const spd = Math.round(Math.hypot(l.vx, l.vy));
+        const angDeg = Math.round(Math.abs(l.angle * 180 / Math.PI));
+        document.getElementById('hud-vel-val').textContent = `${spd} | ${angDeg}°`;
+
+        const safe = l.vy <= limits.maxVy && Math.abs(l.vx) <= limits.maxVx && Math.abs(l.angle) <= limits.maxAngle;
+        const warn = l.vy <= limits.maxVy * 1.35 && Math.abs(l.angle) <= limits.maxAngle * 1.35;
+        const dot = document.getElementById('hud-safe-dot');
+        dot.className = 'telemetry-dot' + (safe ? '' : (warn ? ' warn' : ' danger'));
+
+        const bestRec = store.levelBestTimes[lvl.id];
+        document.getElementById('hud-best-time-val').textContent = bestRec ? `${bestRec.time.toFixed(2)}s` : '--';
+      }
+
+      function updateMuteIcons() {
+        const svg = sound.muted ? SVG.soundOff : SVG.soundOn;
+        const hudMute = document.getElementById('hud-mute-btn');
+        if (hudMute) hudMute.innerHTML = svg;
+        const menuMute = document.getElementById('menu-mute-btn');
+        if (menuMute) menuMute.innerHTML = svg;
+      }
+
+      function toggleMute() {
+        sound.unlock();
+        sound.muted = !sound.muted;
+        if (sound.muted) sound.stopAllLoops();
+        else sound.playClick();
+        store.settings.muted = sound.muted;
+        saveStorage();
+        updateMuteIcons();
+      }
+
+      document.getElementById('hud-mute-btn').addEventListener('click', toggleMute);
+      document.getElementById('hud-pause-btn').addEventListener('click', () => {
+        sound.playClick();
+        setScreen('PAUSED');
+      });
+      document.getElementById('hud-retry-btn').addEventListener('click', () => {
+        sound.playClick();
+        startLevel(game.levelIndex);
+      });
+
+      function setScreen(next) {
+        game.screen = next;
+        const hud = document.getElementById('hud');
+        const touch = document.getElementById('touch-controls');
+        const overlay = document.getElementById('ui-overlay');
+
+        if (next === 'PLAYING') {
+          hud.classList.add('visible');
+          touch.classList.toggle('visible', isTouchDevice || store.settings.forceTouchControls);
+          overlay.classList.remove('visible');
+          overlay.innerHTML = '';
+        } else {
+          sound.stopAllLoops();
+          hud.classList.remove('visible');
+          touch.classList.remove('visible');
+          overlay.classList.add('visible');
+          renderOverlay(next);
+        }
+        updateMuteIcons();
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, m => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+      }
+
+      function renderOverlay(screen) {
+        const overlay = document.getElementById('ui-overlay');
+        const slot = getActiveSlot();
+
+        if (screen === 'TITLE') {
+          // Ensure selected level is valid & unlocked
+          if (!isLevelUnlocked(slot.selectedLevel, slot)) {
+            slot.selectedLevel = 1;
+          }
+          game.levelIndex = Math.max(0, Math.min(LEVELS.length - 1, slot.selectedLevel - 1));
+          const selLvl = LEVELS[game.levelIndex];
+          const bestRec = store.levelBestTimes[selLvl.id];
+          const totalStars = getTotalStars(slot);
+          const bonusOpen = isLevelUnlocked(21, slot);
+
+          overlay.innerHTML = `
+            <div class="panel">
+              <div class="panel-header">
+                <div class="version-bar">
+                  <span>v${APP_VERSION}</span>
+                  <button class="update-mini-btn" id="btn-check-update" title="Check for updates">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                    Sync
+                  </button>
+                </div>
+                <button class="icon-btn" id="menu-mute-btn" aria-label="Toggle Sound"></button>
+              </div>
+              <div class="panel-body">
+                <div class="hero-brand">
+                  <div class="hero-emblem" style="color:#38bdf8">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2L7 10h10L12 2z"/><rect x="7" y="10" width="10" height="6" rx="1.5"/>
+                      <path d="M7 14l-3 5M17 14l3 5M2 19h4M18 19h4"/>
+                      <path d="M10 16l2 4 2-4" stroke="#fbbf24"/>
+                    </svg>
+                  </div>
+                  <div class="hero-badge">${bonusOpen ? '30 MISSIONS UNLOCKED' : '20 MISSIONS + 10 BONUS'} • 5 WORLDS</div>
+                  <div class="hero-title">MOON LANDER</div>
+                  <div class="hero-tagline">Precision thrust, gravity mastery &amp; speedrun records.</div>
+                </div>
+
+                <!-- Selected Mission Mini-Map Banner -->
+                <div class="selected-mission-banner" id="banner-choose-mission" title="Click to browse all missions">
+                  <div class="banner-thumb-wrap">
+                    <canvas id="title-mission-thumb" width="192" height="116"></canvas>
+                  </div>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:10px;font-weight:800;letter-spacing:0.09em;color:var(--accent-cyan);text-transform:uppercase">
+                      SELECTED • MISSION ${selLvl.id}/${LEVELS.length}
+                    </div>
+                    <div style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                      ${escapeHtml(selLvl.name)}
+                    </div>
+                    <div style="font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:8px;margin-top:2px">
+                      <span>Best Time: <strong style="color:#fbbf24;font-family:var(--font-mono)">${bestRec ? `${bestRec.time.toFixed(2)}s (${escapeHtml(bestRec.name)})` : 'NONE'}</strong></span>
+                    </div>
+                  </div>
+                  <div style="color:var(--accent-cyan);font-size:11px;font-weight:800;white-space:nowrap">CHANGE ›</div>
+                </div>
+
+                <div class="input-card">
+                  <div class="input-label-row">
+                    <span class="label-with-icon">${SVG.pilot} ACTIVE PILOT CALLSIGN</span>
+                    <span class="confirm-badge" id="pilot-confirm-badge">✓ CONFIRMED</span>
+                  </div>
+                  <div class="input-row">
+                    <input type="text" id="pilot-name-input" class="text-input" maxlength="14" value="${escapeHtml(slot.pilotName)}" placeholder="Enter pilot callsign..." />
+                    <button class="btn btn-success btn-sm" id="btn-confirm-pilot">${SVG.check} Confirm</button>
+                  </div>
+                </div>
+
+                <button class="btn btn-primary" id="btn-play-solo">
+                  ${SVG.rocket} LAUNCH MISSION ${selLvl.id} — ${escapeHtml(selLvl.name.toUpperCase())}
+                </button>
+
+                <div class="btn-grid-2">
+                  <button class="btn btn-secondary" id="btn-level-select">${SVG.map} Select Mission (${totalStars}★)</button>
+                  <button class="btn btn-secondary" id="btn-multi-setup">${SVG.users} Multiplayer</button>
+                </div>
+
+                <div class="btn-grid-3">
+                  <button class="btn btn-secondary btn-sm" id="btn-hangar">${SVG.wrench} Hangar (${slot.credits} CR)</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-highscores">${SVG.trophy} Records</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-saves">${SVG.save} Saves</button>
+                </div>
+
+                <div class="controls-hint">
+                  <span><span class="kbd">A</span> <span class="kbd">D</span> or <span class="kbd">←</span> <span class="kbd">→</span> Rotate</span>
+                  <span><span class="kbd">W</span> / <span class="kbd">↑</span> / <span class="kbd">SPACE</span> Thrust</span>
+                </div>
+              </div>
+            </div>
+          `;
+
+          drawLevelThumbnail(document.getElementById('title-mission-thumb'), selLvl);
+
+          document.getElementById('menu-mute-btn').addEventListener('click', toggleMute);
+          document.getElementById('btn-check-update').addEventListener('click', () => checkForAppUpdate(true));
+          document.getElementById('banner-choose-mission').addEventListener('click', () => { sound.playClick(); setScreen('LEVEL_SELECT'); });
+
+          const nameInput = document.getElementById('pilot-name-input');
+          const badge = document.getElementById('pilot-confirm-badge');
+          const confirmPilot = () => {
+            sound.playClick();
+            const val = nameInput.value.trim().toUpperCase().slice(0, 14) || 'COMMANDER';
+            nameInput.value = val;
+            slot.pilotName = val;
+            slot.updatedAt = Date.now();
+            saveStorage();
+            badge.textContent = `✓ PILOT "${val}" CONFIRMED`;
+            badge.classList.add('show');
+            showToast(`Pilot "${val}" ready for launch!`);
+          };
+          document.getElementById('btn-confirm-pilot').addEventListener('click', confirmPilot);
+          nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmPilot(); });
+
+          document.getElementById('btn-play-solo').addEventListener('click', () => {
+            sound.playClick();
+            game.mode = 'SOLO';
+            startLevel(game.levelIndex);
+          });
+          document.getElementById('btn-level-select').addEventListener('click', () => { sound.playClick(); setScreen('LEVEL_SELECT'); });
+          document.getElementById('btn-multi-setup').addEventListener('click', () => { sound.playClick(); setScreen('MULTI_SETUP'); });
+          document.getElementById('btn-hangar').addEventListener('click', () => { sound.playClick(); setScreen('HANGAR'); });
+          document.getElementById('btn-highscores').addEventListener('click', () => { sound.playClick(); setScreen('HIGHSCORES'); });
+          document.getElementById('btn-saves').addEventListener('click', () => { sound.playClick(); setScreen('SAVES'); });
+        }
+
+        else if (screen === 'LEVEL_SELECT') {
+          const totalStars = getTotalStars(slot);
+          const bonusUnlocked = isLevelUnlocked(21, slot);
+
+          const worlds = [
+            { key: 'moon', title: 'World 1: Lunar Frontier', ids: [1,2,3,4,5] },
+            { key: 'earth', title: 'World 2: Terra Metro & Caves', ids: [6,7,8,9,10] },
+            { key: 'mars', title: 'World 3: Red Canyon', ids: [11,12,13,14,15] },
+            { key: 'citadel', title: 'World 4: Europa Citadel', ids: [16,17,18,19,20] },
+            { key: 'solar', title: 'World 5: Solar Singularity (10 Bonus Missions)', ids: [21,22,23,24,25,26,27,28,29,30], isBonus: true }
+          ];
+
+          const unlockBannerHtml = !bonusUnlocked ? `
+            <div class="input-card" style="border-color:rgba(251,191,36,0.45);background:linear-gradient(135deg, rgba(45,24,8,0.85), rgba(18,28,50,0.9))">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                <div>
+                  <div style="font-size:12px;font-weight:800;color:#fbbf24">LOCKED: 10 BONUS MISSIONS (LVL 21–30)</div>
+                  <div style="font-size:11px;color:var(--text-muted);margin-top:2px">
+                    Earn <strong>${BONUS_UNLOCK_STARS} ★</strong> (you have ${totalStars} ★) OR unlock instantly for <strong>${BONUS_UNLOCK_COST} CR</strong> (you have ${slot.credits} CR).
+                  </div>
+                </div>
+                <button class="btn btn-amber btn-sm" id="btn-unlock-bonus" ${slot.credits >= BONUS_UNLOCK_COST ? '' : 'disabled'}>
+                  ${SVG.unlock} Unlock (${BONUS_UNLOCK_COST} CR)
+                </button>
+              </div>
+            </div>
+          ` : '';
+
+          const sectionsHtml = worlds.map(w => {
+            const color = THEMES[w.key].badgeColor;
+            const cards = w.ids.map(id => {
+              const lvl = LEVELS[id - 1];
+              const unlocked = isLevelUnlocked(id, slot);
+              const rec = slot.levelRecords[id] || { stars: 0 };
+              const bestT = store.levelBestTimes[id];
+              const starsHtml = [1,2,3].map(n => `<span class="${n <= rec.stars ? 'star-on' : 'star-off'}">★</span>`).join('');
+              return `
+                <button class="level-card ${unlocked ? '' : 'locked'} ${id === slot.selectedLevel ? 'selected' : ''}" data-lvl="${id}" ${unlocked ? '' : 'disabled'}>
+                  <div class="level-thumb-box">
+                    <canvas id="thumb-lvl-${id}" width="192" height="108"></canvas>
+                    <span class="level-num-pill">#${id}</span>
+                    <span class="level-stars-pill">${starsHtml}</span>
+                    ${unlocked ? '' : `<div class="lock-overlay"><span>🔒 BONUS</span><span style="font-size:9px;color:#e2e8f0">24★ or 450 CR</span></div>`}
+                  </div>
+                  <div class="level-card-meta">
+                    <div class="level-card-title">${escapeHtml(lvl.name)}</div>
+                    <div class="level-card-time">
+                      <span>${bestT ? `⏱ ${bestT.time.toFixed(2)}s` : '⏱ --'}</span>
+                      <span style="color:var(--text-muted);font-size:9.5px">${bestT ? escapeHtml(bestT.name) : `PAR ${lvl.parTime}s`}</span>
+                    </div>
+                  </div>
+                </button>
+              `;
+            }).join('');
+
+            return `
+              <div class="world-section">
+                <div class="world-header" style="color:${color}">
+                  <span>${w.title}</span>
+                  <span>G: ${Math.round(THEMES[w.key].gravity)}</span>
+                </div>
+                <div class="level-thumb-grid">${cards}</div>
+              </div>
+            `;
+          }).join('');
+
+          overlay.innerHTML = `
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title-wrap">
+                  <div class="panel-title-icon">${SVG.map}</div>
+                  <div>
+                    <div class="panel-title">Mission Select</div>
+                    <div class="panel-subtitle">Choose any available mission • Stars: ${totalStars}/${LEVELS.length * 3} ★</div>
+                  </div>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btn-back-title">Back</button>
+              </div>
+              <div class="panel-body">
+                ${unlockBannerHtml}
+                ${sectionsHtml}
+              </div>
+            </div>
+          `;
+
+          // Render mini-map thumbnails onto every level card canvas
+          LEVELS.forEach(lvl => {
+            drawLevelThumbnail(document.getElementById(`thumb-lvl-${lvl.id}`), lvl);
+          });
+
+          const unlockBtn = document.getElementById('btn-unlock-bonus');
+          if (unlockBtn) {
+            unlockBtn.addEventListener('click', () => {
+              if (slot.credits >= BONUS_UNLOCK_COST && !slot.bonusUnlocked) {
+                slot.credits -= BONUS_UNLOCK_COST;
+                slot.bonusUnlocked = true;
+                saveStorage();
+                sound.playPickup(true);
+                showToast('10 Bonus Missions (21–30) Unlocked!');
+                renderOverlay('LEVEL_SELECT');
+              }
+            });
+          }
+
+          document.getElementById('btn-back-title').addEventListener('click', () => { sound.playClick(); setScreen('TITLE'); });
+          overlay.querySelectorAll('.level-card:not(.locked)').forEach(btn => {
+            btn.addEventListener('click', () => {
+              sound.playClick();
+              game.mode = 'SOLO';
+              startLevel(Number(btn.dataset.lvl) - 1);
+            });
+          });
+        }
+
+        else if (screen === 'HANGAR') {
+          const bonusUnlocked = isLevelUnlocked(21, slot);
+          const rows = UPGRADE_DEFS.map(u => {
+            const cur = slot.upgrades[u.key] || 0;
+            const maxed = cur >= 3;
+            const cost = maxed ? 0 : u.costs[cur];
+            const canBuy = !maxed && slot.credits >= cost;
+            return `
+              <div class="list-row">
+                <div>
+                  <div style="font-weight:800;font-size:14px">${u.name} <span style="color:var(--accent-cyan);font-family:var(--font-mono)">LV ${cur}/3</span></div>
+                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${u.desc}</div>
+                </div>
+                <button class="btn ${maxed ? 'btn-secondary' : (canBuy ? 'btn-primary' : 'btn-secondary')} btn-sm" data-upg="${u.key}" ${canBuy ? '' : 'disabled'}>
+                  ${maxed ? 'MAXED' : `${cost} CR`}
+                </button>
+              </div>
+            `;
+          }).join('');
+
+          const bonusRow = `
+            <div class="list-row" style="border-color:rgba(251,191,36,0.35)">
+              <div>
+                <div style="font-weight:800;font-size:14px;color:#fbbf24">Solar Singularity Sector (10 Bonus Missions)</div>
+                <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Unlocks Missions 21–30 (also unlocks free at ${BONUS_UNLOCK_STARS} ★)</div>
+              </div>
+              <button class="btn ${bonusUnlocked ? 'btn-secondary' : (slot.credits >= BONUS_UNLOCK_COST ? 'btn-amber' : 'btn-secondary')} btn-sm" id="hangar-unlock-bonus" ${(!bonusUnlocked && slot.credits >= BONUS_UNLOCK_COST) ? '' : 'disabled'}>
+                ${bonusUnlocked ? 'UNLOCKED' : `${BONUS_UNLOCK_COST} CR`}
+              </button>
+            </div>
+          `;
+
+          overlay.innerHTML = `
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title-wrap">
+                  <div class="panel-title-icon">${SVG.wrench}</div>
+                  <div>
+                    <div class="panel-title">Orbital Hangar</div>
+                    <div class="panel-subtitle">Available Credits: <strong style="color:#fbbf24">${slot.credits} CR</strong></div>
+                  </div>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btn-back-title">Back</button>
+              </div>
+              <div class="panel-body">
+                ${rows}
+                ${bonusRow}
+                <div style="font-size:11px;color:var(--text-muted);text-align:center">
+                  Earn credits by landing on target pads, collecting Data Cores, and earning 3-Star ratings.
+                </div>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('btn-back-title').addEventListener('click', () => { sound.playClick(); setScreen('TITLE'); });
+          const bonusBtn = document.getElementById('hangar-unlock-bonus');
+          if (bonusBtn) {
+            bonusBtn.addEventListener('click', () => {
+              if (!bonusUnlocked && slot.credits >= BONUS_UNLOCK_COST) {
+                slot.credits -= BONUS_UNLOCK_COST;
+                slot.bonusUnlocked = true;
+                saveStorage();
+                sound.playPickup(true);
+                showToast('10 Bonus Missions Unlocked!');
+                renderOverlay('HANGAR');
+              }
+            });
+          }
+          overlay.querySelectorAll('[data-upg]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const key = btn.dataset.upg;
+              const def = UPGRADE_DEFS.find(u => u.key === key);
+              const cur = slot.upgrades[key] || 0;
+              if (cur < 3 && slot.credits >= def.costs[cur]) {
+                slot.credits -= def.costs[cur];
+                slot.upgrades[key] = cur + 1;
+                saveStorage();
+                sound.playPickup(true);
+                showToast(`${def.name} upgraded to LV ${cur + 1}!`);
+                renderOverlay('HANGAR');
+              }
+            });
+          });
+        }
+
+        else if (screen === 'HIGHSCORES') {
+          const isTimes = game.hsTab === 'TIMES';
+          let listHtml = '';
+
+          if (isTimes) {
+            listHtml = LEVELS.map(lvl => {
+              const rec = store.levelBestTimes[lvl.id];
+              return `
+                <div class="list-row">
+                  <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                    <span class="rank-badge" style="color:${THEMES[lvl.theme].badgeColor}">#${lvl.id}</span>
+                    <div style="min-width:0">
+                      <div style="font-weight:800;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(lvl.name)}</div>
+                      <div style="font-size:11px;color:var(--text-muted)">${rec ? `Pilot: <strong>${escapeHtml(rec.name)}</strong> • ${escapeHtml(rec.date || '')}` : `Target Par: ${lvl.parTime}s`}</div>
+                    </div>
+                  </div>
+                  <div style="font-family:var(--font-mono);font-weight:800;font-size:14px;color:${rec ? '#10b981' : 'var(--text-muted)'};white-space:nowrap">
+                    ${rec ? `${rec.time.toFixed(2)}s` : '--'}
+                  </div>
+                </div>
+              `;
+            }).join('');
+          } else {
+            listHtml = store.highScores.length === 0
+              ? `<div style="text-align:center;color:var(--text-muted);padding:24px">No records yet. Launch a mission!</div>`
+              : store.highScores.map((h, i) => `
+                <div class="list-row">
+                  <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                    <span class="rank-badge ${i < 3 ? 'rank-' + (i + 1) : ''}">${i + 1}</span>
+                    <div style="min-width:0">
+                      <div style="font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis">${escapeHtml(h.name)}</div>
+                      <div style="font-size:11px;color:var(--text-muted)">${escapeHtml(h.mode)} • Mission ${h.level || 1} • ${escapeHtml(h.date || '')}</div>
+                    </div>
+                  </div>
+                  <div style="font-family:var(--font-mono);font-weight:800;font-size:15px;color:#38bdf8">${Number(h.score).toLocaleString()}</div>
+                </div>
+              `).join('');
+          }
+
+          overlay.innerHTML = `
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title-wrap">
+                  <div class="panel-title-icon">${SVG.trophy}</div>
+                  <div>
+                    <div class="panel-title">High Scores &amp; Times</div>
+                    <div class="panel-subtitle">Fastest touchdown times per mission &amp; overall points</div>
+                  </div>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btn-back-title">Back</button>
+              </div>
+              <div class="panel-body">
+                <div class="tab-bar">
+                  <button class="tab-btn ${isTimes ? 'active' : ''}" id="tab-hs-times">Fastest Times (1–30)</button>
+                  <button class="tab-btn ${!isTimes ? 'active' : ''}" id="tab-hs-overall">Overall Points</button>
+                </div>
+                ${listHtml}
+              </div>
+            </div>
+          `;
+
+          document.getElementById('tab-hs-times').addEventListener('click', () => { sound.playClick(); game.hsTab = 'TIMES'; renderOverlay('HIGHSCORES'); });
+          document.getElementById('tab-hs-overall').addEventListener('click', () => { sound.playClick(); game.hsTab = 'OVERALL'; renderOverlay('HIGHSCORES'); });
+          document.getElementById('btn-back-title').addEventListener('click', () => { sound.playClick(); setScreen('TITLE'); });
+        }
+
+        else if (screen === 'SAVES') {
+          const rows = store.slots.map(s => {
+            const isAct = s.id === store.activeSlotId;
+            const stars = getTotalStars(s);
+            return `
+              <div class="list-row ${isAct ? 'active-slot' : ''}">
+                <div>
+                  <div style="font-weight:800;font-size:14px">${escapeHtml(s.pilotName)} ${isAct ? '<span style="color:#38bdf8;font-size:11px">(ACTIVE)</span>' : ''}</div>
+                  <div style="font-size:11px;color:var(--text-muted)">${stars} ★ • ${s.credits} CR • ${s.totalScore.toLocaleString()} PTS</div>
+                </div>
+                <div style="display:flex;gap:6px">
+                  ${isAct ? '' : `<button class="btn btn-primary btn-sm" data-load-slot="${s.id}">Load</button>`}
+                  ${store.slots.length > 1 ? `<button class="btn btn-danger btn-sm" data-del-slot="${s.id}">Del</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          overlay.innerHTML = `
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title-wrap">
+                  <div class="panel-title-icon">${SVG.save}</div>
+                  <div>
+                    <div class="panel-title">Save Slots</div>
+                    <div class="panel-subtitle">Switch profiles or start a fresh career</div>
+                  </div>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btn-back-title">Back</button>
+              </div>
+              <div class="panel-body">
+                ${rows}
+                <div class="input-card">
+                  <div class="input-label-row"><span>START NEW GAME SLOT</span></div>
+                  <div class="input-row">
+                    <input type="text" id="new-slot-name" class="text-input" maxlength="14" placeholder="New pilot name..." />
+                    <button class="btn btn-success btn-sm" id="btn-create-slot">Create</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('btn-back-title').addEventListener('click', () => { sound.playClick(); setScreen('TITLE'); });
+
+          overlay.querySelectorAll('[data-load-slot]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              sound.playClick();
+              store.activeSlotId = Number(btn.dataset.loadSlot);
+              saveStorage();
+              showToast(`Loaded "${getActiveSlot().pilotName}"`);
+              renderOverlay('SAVES');
+            });
+          });
+
+          overlay.querySelectorAll('[data-del-slot]').forEach(btn => {
+            let armed = false;
+            btn.addEventListener('click', () => {
+              if (!armed) {
+                armed = true;
+                btn.textContent = 'Confirm?';
+                return;
+              }
+              sound.playClick();
+              const delId = Number(btn.dataset.delSlot);
+              store.slots = store.slots.filter(s => s.id !== delId);
+              if (store.activeSlotId === delId && store.slots.length > 0) {
+                store.activeSlotId = store.slots[0].id;
+              }
+              saveStorage();
+              showToast('Save slot deleted');
+              renderOverlay('SAVES');
+            });
+          });
+
+          document.getElementById('btn-create-slot').addEventListener('click', () => {
+            sound.playClick();
+            const inp = document.getElementById('new-slot-name');
+            const name = inp.value.trim().toUpperCase().slice(0, 14) || `PILOT ${store.slots.length + 1}`;
+            const nextId = Math.max(0, ...store.slots.map(s => s.id)) + 1;
+            store.slots.push(createDefaultSlot(nextId, name));
+            store.activeSlotId = nextId;
+            saveStorage();
+            showToast(`New game created for "${name}"!`);
+            setScreen('TITLE');
+          });
+        }
+
+        else if (screen === 'MULTI_SETUP') {
+          const mp = game.multi;
+          const playerRows = mp.players.map((p, idx) => `
+            <div class="input-row">
+              <span class="rank-badge">P${idx + 1}</span>
+              <input type="text" class="text-input mp-name-inp" data-pidx="${idx}" maxlength="14" value="${escapeHtml(p.name)}" placeholder="Pilot ${idx + 1} name..." />
+            </div>
+          `).join('');
+
+          const levelOptions = LEVELS.map(l => `<option value="${l.id - 1}" ${mp.startLevelIndex === l.id - 1 ? 'selected' : ''}>LVL ${l.id}: ${escapeHtml(l.name)}</option>`).join('');
+
+          overlay.innerHTML = `
+            <div class="panel">
+              <div class="panel-header">
+                <div class="panel-title-wrap">
+                  <div class="panel-title-icon">${SVG.users}</div>
+                  <div>
+                    <div class="panel-title">Local Multiplayer</div>
+                    <div class="panel-subtitle">Turn-based pass-and-play on one device</div>
+                  </div>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btn-back-title">Back</button>
+              </div>
+              <div class="panel-body">
+                <div class="input-card">
+                  <div class="input-label-row">
+                    <span>PILOTS (${mp.players.length})</span>
+                    <div style="display:flex;gap:6px">
+                      <button class="btn btn-secondary btn-sm" id="mp-rem-p" ${mp.players.length <= 2 ? 'disabled' : ''}>-1</button>
+                      <button class="btn btn-secondary btn-sm" id="mp-add-p" ${mp.players.length >= 4 ? 'disabled' : ''}>+1</button>
+                    </div>
+                  </div>
+                  ${playerRows}
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+                    <span class="confirm-badge" id="mp-confirm-badge">✓ PILOTS CONFIRMED</span>
+                    <button class="btn btn-success btn-sm" id="mp-confirm-names">${SVG.check} Confirm Names</button>
+                  </div>
+                </div>
+
+                <div class="input-card">
+                  <div class="input-label-row"><span>MATCH SETTINGS</span></div>
+                  <div class="btn-grid-2">
+                    <div>
+                      <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">Starting Mission</div>
+                      <select id="mp-start-lvl" class="text-input" style="width:100%;font-size:13px">${levelOptions}</select>
+                    </div>
+                    <div>
+                      <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">Rounds</div>
+                      <select id="mp-rounds" class="text-input" style="width:100%;font-size:13px">
+                        <option value="1" ${mp.roundsCount === 1 ? 'selected' : ''}>1 Mission Showdown</option>
+                        <option value="3" ${mp.roundsCount === 3 ? 'selected' : ''}>3 Mission Cup</option>
+                        <option value="5" ${mp.roundsCount === 5 ? 'selected' : ''}>5 Mission Grand Prix</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <button class="btn btn-primary" id="btn-start-multi">${SVG.rocket} START MULTIPLAYER MATCH</button>
+              </div>
+            </div>
+          `;
+
+          const readNames = () => {
+            overlay.querySelectorAll('.mp-name-inp').forEach(inp => {
+              const i = Number(inp.dataset.pidx);
+              mp.players[i].name = inp.value.trim().toUpperCase().slice(0, 14) || `PILOT ${i + 1}`;
+            });
+          };
+
+          document.getElementById('btn-back-title').addEventListener('click', () => { readNames(); sound.playClick(); setScreen('TITLE'); });
+          document.getElementById('mp-add-p').addEventListener('click', () => {
+            readNames();
+            if (mp.players.length < 4) {
+              mp.players.push({ name: `PILOT ${mp.players.length + 1}`, score: 0, attempts: 0, landed: false, lastLevelScore: 0 });
+              renderOverlay('MULTI_SETUP');
+            }
+          });
+          document.getElementById('mp-rem-p').addEventListener('click', () => {
+            readNames();
+            if (mp.players.length > 2) {
+              mp.players.pop();
+              renderOverlay('MULTI_SETUP');
+            }
+          });
+          document.getElementById('mp-confirm-names').addEventListener('click', () => {
+            readNames();
+            sound.playClick();
+            document.getElementById('mp-confirm-badge').classList.add('show');
+            showToast('All pilot names confirmed!');
+          });
+          document.getElementById('btn-start-multi').addEventListener('click', () => {
+            readNames();
+            sound.playClick();
+            mp.startLevelIndex = Number(document.getElementById('mp-start-lvl').value);
+            mp.roundsCount = Number(document.getElementById('mp-rounds').value);
+            mp.currentRound = 0;
+            mp.currentPlayerIdx = 0;
+            mp.players.forEach(p => { p.score = 0; p.attempts = 0; p.landed = false; p.lastLevelScore = 0; });
+            game.mode = 'MULTI';
+            game.levelIndex = mp.startLevelIndex;
+            setScreen('TURN_TRANSITION');
+          });
+        }
+
+        else if (screen === 'TURN_TRANSITION') {
+          const mp = game.multi;
+          const nextP = mp.players[mp.currentPlayerIdx];
+          const lvl = LEVELS[game.levelIndex];
+          const prevResultBanner = game.lastResult
+            ? `<div style="font-size:12px;color:${game.lastResult.success ? '#10b981' : '#fda4af'};font-weight:700;text-align:center">
+                Last Flight: ${game.lastResult.success ? `Landed in ${game.lastResult.finalTime.toFixed(2)}s (+${game.lastResult.totalLevelScore} PTS)` : `Crashed (${game.lastResult.reason})`}
+              </div>`
+            : '';
+
+          const standings = [...mp.players].sort((a, b) => b.score - a.score).map((p, i) => `
+            <div class="list-row">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="rank-badge ${i < 3 ? 'rank-' + (i + 1) : ''}">${i + 1}</span>
+                <strong>${escapeHtml(p.name)}</strong>
+              </div>
+              <span style="font-family:var(--font-mono);font-weight:800;color:#38bdf8">${p.score.toLocaleString()}</span>
+            </div>
+          `).join('');
+
+          overlay.innerHTML = `
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Next Pilot Ready</div>
+                  <div class="panel-subtitle">Round ${mp.currentRound + 1}/${mp.roundsCount} • Mission ${lvl.id}: ${escapeHtml(lvl.name)}</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btn-quit-mp">Exit</button>
+              </div>
+              <div class="panel-body">
+                ${prevResultBanner}
+                <div class="input-card" style="text-align:center;border-color:var(--accent-cyan)">
+                  <div style="font-size:11px;color:var(--accent-cyan);font-weight:800;letter-spacing:0.12em">PASS DEVICE TO</div>
+                  <div style="font-size:28px;font-weight:900;margin:4px 0">${escapeHtml(nextP.name)}</div>
+                  <div style="font-size:12px;color:var(--text-muted)">${escapeHtml(lvl.subtitle)}</div>
+                </div>
+                ${standings}
+                <button class="btn btn-primary" id="btn-launch-turn">${SVG.rocket} LAUNCH ${escapeHtml(nextP.name)}'S TURN</button>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('btn-quit-mp').addEventListener('click', () => { sound.playClick(); game.mode = 'SOLO'; setScreen('TITLE'); });
+          document.getElementById('btn-launch-turn').addEventListener('click', () => { sound.playClick(); startLevel(game.levelIndex); });
+        }
+
+        else if (screen === 'MULTI_SUMMARY') {
+          const mp = game.multi;
+          const ranked = [...mp.players].sort((a, b) => b.score - a.score);
+          const winner = ranked[0];
+          const rows = ranked.map((p, i) => `
+            <div class="list-row ${i === 0 ? 'active-slot' : ''}">
+              <div style="display:flex;align-items:center;gap:10px">
+                <span class="rank-badge ${i < 3 ? 'rank-' + (i + 1) : ''}">${i + 1}</span>
+                <strong>${escapeHtml(p.name)}</strong>
+              </div>
+              <span style="font-family:var(--font-mono);font-weight:800;font-size:16px;color:#fbbf24">${p.score.toLocaleString()} PTS</span>
+            </div>
+          `).join('');
+
+          overlay.innerHTML = `
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Match Complete!</div>
+                  <div class="panel-subtitle">Champion: ${escapeHtml(winner.name)}</div>
+                </div>
+              </div>
+              <div class="panel-body">
+                <div class="hero-brand">
+                  <div class="hero-badge">VICTORY TROPHY</div>
+                  <div class="hero-title">${escapeHtml(winner.name)} WINS!</div>
+                </div>
+                ${rows}
+                <div class="btn-grid-2">
+                  <button class="btn btn-primary" id="btn-mp-rematch">Rematch</button>
+                  <button class="btn btn-secondary" id="btn-mp-menu">Main Menu</button>
+                </div>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('btn-mp-rematch').addEventListener('click', () => { sound.playClick(); setScreen('MULTI_SETUP'); });
+          document.getElementById('btn-mp-menu').addEventListener('click', () => { sound.playClick(); game.mode = 'SOLO'; setScreen('TITLE'); });
+        }
+
+        else if (screen === 'PAUSED') {
+          const lvl = LEVELS[game.levelIndex];
+          overlay.innerHTML = `
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Paused</div>
+                  <div class="panel-subtitle">Mission ${lvl.id}: ${escapeHtml(lvl.name)} • Time: ${game.levelTime.toFixed(2)}s</div>
+                </div>
+                <button class="icon-btn" id="menu-mute-btn" aria-label="Toggle Sound"></button>
+              </div>
+              <div class="panel-body">
+                <button class="btn btn-primary" id="btn-resume">Resume Flight</button>
+                <button class="btn btn-secondary" id="btn-restart">Restart Mission</button>
+                <button class="btn btn-secondary" id="btn-toggle-touch">
+                  On-Screen Touch Pads: ${(isTouchDevice || store.settings.forceTouchControls) ? 'ON' : 'AUTO'}
+                </button>
+                <button class="btn btn-danger" id="btn-quit">Abort to Main Menu</button>
+              </div>
+            </div>
+          `;
+          document.getElementById('menu-mute-btn').addEventListener('click', toggleMute);
+          document.getElementById('btn-resume').addEventListener('click', () => { sound.playClick(); setScreen('PLAYING'); });
+          document.getElementById('btn-restart').addEventListener('click', () => { sound.playClick(); startLevel(game.levelIndex); });
+          document.getElementById('btn-toggle-touch').addEventListener('click', () => {
+            sound.playClick();
+            store.settings.forceTouchControls = !store.settings.forceTouchControls;
+            saveStorage();
+            renderOverlay('PAUSED');
+          });
+          document.getElementById('btn-quit').addEventListener('click', () => { sound.playClick(); game.mode = 'SOLO'; setScreen('TITLE'); });
+        }
+
+        else if (screen === 'CRASHED') {
+          const r = game.lastResult || { reason: 'Hull destroyed', speed: 0, angleDeg: 0, timeSec: 0 };
+          const lvl = LEVELS[game.levelIndex];
+          overlay.innerHTML = `
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title" style="background:linear-gradient(135deg,#fda4af,#f43f5e);-webkit-background-clip:text;-webkit-text-fill-color:transparent">Mission Failed</div>
+                  <div class="panel-subtitle">Mission ${lvl.id}: ${escapeHtml(lvl.name)}</div>
+                </div>
+              </div>
+              <div class="panel-body">
+                <div class="input-card" style="border-color:rgba(244,63,94,0.4);text-align:center">
+                  <div style="font-size:16px;font-weight:800;color:#fda4af">${escapeHtml(r.reason)}</div>
+                  <div style="font-size:12px;color:var(--text-muted);margin-top:4px">
+                    Flight Time: ${(r.timeSec || 0).toFixed(2)}s • Impact Speed: ${r.speed} • Tilt: ${r.angleDeg}°
+                  </div>
+                </div>
+                <button class="btn btn-primary" id="btn-retry-crash">RETRY MISSION (R)</button>
+                <div class="btn-grid-2">
+                  <button class="btn btn-secondary" id="btn-crash-select">${SVG.map} Missions</button>
+                  <button class="btn btn-secondary" id="btn-crash-menu">Main Menu</button>
+                </div>
+              </div>
+            </div>
+          `;
+          document.getElementById('btn-retry-crash').addEventListener('click', () => { sound.playClick(); startLevel(game.levelIndex); });
+          document.getElementById('btn-crash-select').addEventListener('click', () => { sound.playClick(); setScreen('LEVEL_SELECT'); });
+          document.getElementById('btn-crash-menu').addEventListener('click', () => { sound.playClick(); setScreen('TITLE'); });
+        }
+
+        else if (screen === 'LEVEL_COMPLETE') {
+          const r = game.lastResult;
+          const lvl = LEVELS[game.levelIndex];
+          const nextIdx = game.levelIndex + 1;
+          const hasNext = nextIdx < LEVELS.length && isLevelUnlocked(LEVELS[nextIdx].id, slot);
+          const starsHtml = [1,2,3].map(n => `<span style="font-size:28px" class="${n <= r.stars ? 'star-on' : 'star-off'}">★</span>`).join('');
+
+          overlay.innerHTML = `
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Touchdown Confirmed!</div>
+                  <div class="panel-subtitle">Mission ${lvl.id}: ${escapeHtml(lvl.name)} • ${r.rating}</div>
+                </div>
+              </div>
+              <div class="panel-body">
+                <div style="text-align:center;padding:2px 0">
+                  <div>${starsHtml}</div>
+                  <div style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:5px 12px;border-radius:99px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.4);color:#34d399;font-family:var(--font-mono);font-size:16px;font-weight:900">
+                    ${SVG.clock} FINAL TIME: ${r.finalTime.toFixed(2)}s ${r.isNewTimeRecord ? '★ NEW RECORD!' : ''}
+                  </div>
+                  <div style="font-size:11px;color:var(--text-muted);margin-top:4px">
+                    Mission Best Time: <strong style="color:#e2e8f0;font-family:var(--font-mono)">${r.bestTime.toFixed(2)}s</strong> (${escapeHtml(r.bestHolder)})
+                  </div>
+                  <div style="font-family:var(--font-mono);font-size:22px;font-weight:900;color:#38bdf8;margin-top:6px">${r.totalLevelScore.toLocaleString()} PTS</div>
+                  <div style="font-size:12px;color:#fbbf24;font-weight:700">+${r.creditsEarned} CREDITS EARNED</div>
+                </div>
+
+                <div class="stat-grid">
+                  <div class="stat-box"><span class="stat-box-label">Final Time</span><span class="stat-box-val">${r.finalTime.toFixed(2)}s (+${r.timeBonus})</span></div>
+                  <div class="stat-box"><span class="stat-box-label">Fuel Left</span><span class="stat-box-val">${r.fuelLeftPct}% (+${r.fuelBonus})</span></div>
+                  <div class="stat-box"><span class="stat-box-label">Precision</span><span class="stat-box-val">+${r.precisionBonus}</span></div>
+                  <div class="stat-box"><span class="stat-box-label">Data Cores</span><span class="stat-box-val">+${r.coreBonus}</span></div>
+                </div>
+
+                ${hasNext
+                  ? `<button class="btn btn-primary" id="btn-next-lvl">${SVG.rocket} NEXT: MISSION ${lvl.id + 1} — ${escapeHtml(LEVELS[nextIdx].name.toUpperCase())}</button>`
+                  : `<button class="btn btn-success" id="btn-all-clear">${SVG.map} BROWSE ALL MISSIONS</button>`
+                }
+                <div class="btn-grid-3">
+                  <button class="btn btn-secondary btn-sm" id="btn-replay-lvl">Replay</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-win-hangar">Hangar</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-win-menu">Menu</button>
+                </div>
+              </div>
+            </div>
+          `;
+
+          if (hasNext) {
+            document.getElementById('btn-next-lvl').addEventListener('click', () => { sound.playClick(); startLevel(nextIdx); });
+          } else {
+            document.getElementById('btn-all-clear').addEventListener('click', () => { sound.playClick(); setScreen('LEVEL_SELECT'); });
+          }
+          document.getElementById('btn-replay-lvl').addEventListener('click', () => { sound.playClick(); startLevel(game.levelIndex); });
+          document.getElementById('btn-win-hangar').addEventListener('click', () => { sound.playClick(); setScreen('HANGAR'); });
+          document.getElementById('btn-win-menu').addEventListener('click', () => { sound.playClick(); setScreen('TITLE'); });
+        }
+      }
+
+      /* =========================================================================
+       * 11. MAIN ANIMATION LOOP & STARTUP
+       * ========================================================================= */
+      let lastFrameTime = performance.now();
+
+      function loop(now) {
+        const dt = Math.min(0.033, Math.max(0.001, (now - lastFrameTime) / 1000));
+        lastFrameTime = now;
+
+        if (game.screen === 'PLAYING') {
+          updatePhysics(dt);
+          updateHud();
+        } else {
+          game.simTime += dt;
+          const lvl = LEVELS[game.levelIndex] || LEVELS[0];
+          game.camera.x = lvl.w * 0.5 + Math.sin(game.simTime * 0.18) * (lvl.w * 0.18);
+          game.camera.y = lvl.h * 0.52;
+          game.camera.zoom = computeIdealZoom(lvl, false);
+        }
+
+        renderScene();
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('load', () => {
+        generateAndInjectAppIcon();
+        setScreen('TITLE');
+        checkForAppUpdate(false);
+        requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>
