@@ -9,16 +9,17 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#060913" />
   <title>Moon Lander</title>
-  <!-- Dynamic PWA icons injected via Canvas on startup -->
+  <!-- Dynamic PWA icons & manifest injected via Canvas on startup -->
   <link id="dynamic-favicon" rel="icon" type="image/png" href="" />
   <link id="dynamic-apple-icon" rel="apple-touch-icon" href="" />
+  <link id="dynamic-manifest" rel="manifest" href="" />
   <style>
     :root {
       --bg-deep: #060913;
-      --bg-panel: rgba(11, 17, 32, 0.92);
-      --bg-card: rgba(18, 28, 50, 0.88);
-      --border-subtle: rgba(148, 184, 255, 0.18);
-      --border-bright: rgba(56, 189, 248, 0.48);
+      --bg-panel: rgba(11, 17, 32, 0.95);
+      --bg-card: rgba(18, 28, 50, 0.92);
+      --border-subtle: rgba(148, 184, 255, 0.22);
+      --border-bright: rgba(56, 189, 248, 0.55);
       --text-main: #f1f5f9;
       --text-muted: #94a3b8;
       --accent-cyan: #38bdf8;
@@ -51,6 +52,9 @@
       background-color: var(--bg-deep);
       color: var(--text-main);
       font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
       touch-action: none;
       overscroll-behavior: none;
       position: fixed;
@@ -68,7 +72,7 @@
       touch-action: none;
     }
 
-    /* HUD Layer (Active Gameplay Only) */
+    /* HUD Layer (Active Gameplay Only — Crisp Retina Rendering without WebKit blur artifacts) */
     #hud {
       position: fixed;
       top: 0;
@@ -79,8 +83,9 @@
       display: none;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 6px;
+      gap: 8px;
       pointer-events: none;
+      transform: translateZ(0);
     }
 
     #hud.visible {
@@ -95,18 +100,24 @@
       flex-wrap: wrap;
     }
 
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      flex-shrink: 0;
+    }
+
     .hud-pill {
-      background: rgba(8, 13, 25, 0.84);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid var(--border-subtle);
+      background: rgba(9, 14, 28, 0.94);
+      border: 1px solid rgba(148, 184, 255, 0.24);
       border-radius: 12px;
       padding: 6px 10px;
       display: flex;
       align-items: center;
       gap: 7px;
       font-size: 12px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
     }
 
     .hud-label {
@@ -115,6 +126,7 @@
       font-weight: 800;
       letter-spacing: 0.08em;
       text-transform: uppercase;
+      line-height: 1.15;
     }
 
     .hud-val {
@@ -123,6 +135,7 @@
       font-size: 13px;
       color: var(--text-main);
       white-space: nowrap;
+      line-height: 1.25;
     }
 
     .hud-timer-val {
@@ -137,9 +150,10 @@
     .fuel-bar-wrap {
       width: 64px;
       height: 8px;
-      background: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.12);
       border-radius: 99px;
       overflow: hidden;
+      margin-top: 2px;
     }
 
     .fuel-bar-fill {
@@ -177,22 +191,21 @@
       width: 38px;
       height: 38px;
       border-radius: 11px;
-      background: rgba(8, 13, 25, 0.85);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid var(--border-subtle);
+      background: rgba(9, 14, 28, 0.94);
+      border: 1px solid rgba(148, 184, 255, 0.26);
       color: var(--text-main);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       flex-shrink: 0;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
       transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
     }
 
     .icon-btn:hover {
       border-color: var(--accent-cyan);
-      background: rgba(15, 25, 45, 0.95);
+      background: rgba(15, 25, 45, 0.98);
     }
 
     .icon-btn:active {
@@ -204,7 +217,7 @@
       height: 18px;
       stroke: currentColor;
       fill: none;
-      stroke-width: 2;
+      stroke-width: 2.1;
       stroke-linecap: round;
       stroke-linejoin: round;
       display: block;
@@ -238,10 +251,8 @@
       width: 68px;
       height: 68px;
       border-radius: 20px;
-      background: rgba(11, 18, 34, 0.68);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 1.5px solid rgba(148, 184, 255, 0.32);
+      background: rgba(11, 18, 34, 0.86);
+      border: 1.5px solid rgba(148, 184, 255, 0.34);
       color: #e2e8f0;
       display: flex;
       flex-direction: column;
@@ -251,7 +262,7 @@
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.05em;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
       touch-action: none;
       transition: transform 0.08s ease, background 0.08s ease, border-color 0.08s ease;
     }
@@ -260,21 +271,21 @@
       width: 84px;
       height: 84px;
       border-radius: 24px;
-      border-color: rgba(56, 189, 248, 0.52);
-      background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.24), rgba(11, 18, 34, 0.75));
+      border-color: rgba(56, 189, 248, 0.55);
+      background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.28), rgba(11, 18, 34, 0.9));
     }
 
     .touch-btn.active {
       transform: scale(0.93);
       border-color: var(--accent-cyan);
-      background: rgba(56, 189, 248, 0.36);
+      background: rgba(56, 189, 248, 0.38);
       box-shadow: 0 0 22px rgba(56, 189, 248, 0.45);
       color: #ffffff;
     }
 
     .touch-btn.thrust-btn.active {
       border-color: #fbbf24;
-      background: radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.48), rgba(244, 63, 94, 0.34));
+      background: radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.52), rgba(244, 63, 94, 0.36));
       box-shadow: 0 0 28px rgba(251, 191, 36, 0.55);
     }
 
@@ -297,9 +308,7 @@
       align-items: center;
       justify-content: center;
       padding: calc(var(--sat) + 12px) calc(var(--sar) + 12px) calc(var(--sab) + 12px) calc(var(--sal) + 12px);
-      background: rgba(4, 7, 16, 0.72);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: rgba(4, 7, 16, 0.78);
       overflow: hidden;
     }
 
@@ -310,11 +319,11 @@
     .panel {
       width: 100%;
       max-width: 640px;
-      max-height: calc(100dvh - var(--sat) - var(--sab) - 24px);
+      max-height: calc(100% - 4px);
       background: var(--bg-panel);
       border: 1px solid var(--border-subtle);
       border-radius: 24px;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.1);
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -334,7 +343,7 @@
       justify-content: space-between;
       gap: 12px;
       flex-shrink: 0;
-      background: rgba(11, 17, 32, 0.96);
+      background: rgba(11, 17, 32, 0.98);
     }
 
     .panel-title-wrap {
@@ -408,7 +417,7 @@
       width: 56px;
       height: 56px;
       border-radius: 18px;
-      background: radial-gradient(circle at 30% 25%, rgba(56, 189, 248, 0.34), rgba(15, 23, 42, 0.92));
+      background: radial-gradient(circle at 30% 25%, rgba(56, 189, 248, 0.34), rgba(15, 23, 42, 0.94));
       border: 1.5px solid rgba(56, 189, 248, 0.52);
       box-shadow: 0 10px 28px rgba(56, 189, 248, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
       display: flex;
@@ -429,8 +438,8 @@
       gap: 6px;
       padding: 4px 11px;
       border-radius: 99px;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.32);
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
       color: var(--accent-cyan);
       font-size: 10px;
       font-weight: 800;
@@ -459,8 +468,8 @@
 
     /* Selected Mission Preview Banner on Home Menu */
     .selected-mission-banner {
-      background: linear-gradient(135deg, rgba(18, 28, 52, 0.94), rgba(12, 20, 38, 0.96));
-      border: 1.5px solid rgba(56, 189, 248, 0.38);
+      background: linear-gradient(135deg, rgba(18, 28, 52, 0.96), rgba(12, 20, 38, 0.98));
+      border: 1.5px solid rgba(56, 189, 248, 0.42);
       border-radius: 16px;
       padding: 10px 12px;
       display: flex;
@@ -481,7 +490,7 @@
       height: 56px;
       border-radius: 10px;
       overflow: hidden;
-      border: 1px solid rgba(148, 184, 255, 0.25);
+      border: 1px solid rgba(148, 184, 255, 0.28);
       flex-shrink: 0;
       background: #060913;
     }
@@ -550,7 +559,7 @@
     }
 
     .btn-secondary {
-      background: rgba(26, 37, 63, 0.88);
+      background: rgba(26, 37, 63, 0.92);
       color: var(--text-main);
       border-color: var(--border-subtle);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -558,13 +567,13 @@
 
     .btn-secondary:hover:not(:disabled) {
       border-color: var(--accent-cyan);
-      background: rgba(34, 48, 80, 0.96);
+      background: rgba(34, 48, 80, 0.98);
     }
 
     .btn-danger {
-      background: rgba(244, 63, 94, 0.16);
+      background: rgba(244, 63, 94, 0.18);
       color: #fda4af;
-      border-color: rgba(244, 63, 94, 0.38);
+      border-color: rgba(244, 63, 94, 0.42);
     }
 
     .btn-danger:hover:not(:disabled) {
@@ -641,8 +650,8 @@
     .text-input {
       flex: 1;
       min-width: 0;
-      background: rgba(6, 10, 22, 0.88);
-      border: 1.5px solid rgba(148, 184, 255, 0.22);
+      background: rgba(6, 10, 22, 0.92);
+      border: 1.5px solid rgba(148, 184, 255, 0.25);
       border-radius: 11px;
       padding: 9px 12px;
       color: #ffffff;
@@ -695,7 +704,7 @@
       text-transform: uppercase;
       padding: 4px 2px 6px;
       margin-bottom: 9px;
-      border-bottom: 1px solid rgba(148, 184, 255, 0.14);
+      border-bottom: 1px solid rgba(148, 184, 255, 0.16);
     }
 
     .level-thumb-grid {
@@ -738,7 +747,7 @@
 
     .level-card.selected {
       border-color: var(--accent-cyan);
-      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.32);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.34);
     }
 
     .level-card.locked {
@@ -752,7 +761,7 @@
       height: 82px;
       background: #050811;
       overflow: hidden;
-      border-bottom: 1px solid rgba(148, 184, 255, 0.1);
+      border-bottom: 1px solid rgba(148, 184, 255, 0.12);
     }
 
     .level-thumb-box canvas {
@@ -765,8 +774,8 @@
       position: absolute;
       top: 6px;
       left: 6px;
-      background: rgba(6, 10, 22, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(6, 10, 22, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 7px;
       padding: 2px 6px;
       font-family: var(--font-mono);
@@ -780,7 +789,7 @@
       position: absolute;
       top: 6px;
       right: 6px;
-      background: rgba(6, 10, 22, 0.85);
+      background: rgba(6, 10, 22, 0.88);
       border-radius: 7px;
       padding: 2px 5px;
       font-size: 10px;
@@ -791,7 +800,7 @@
     .lock-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(6, 9, 19, 0.74);
+      background: rgba(6, 9, 19, 0.76);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -807,7 +816,7 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
-      background: rgba(15, 23, 42, 0.65);
+      background: rgba(15, 23, 42, 0.72);
     }
 
     .level-card-title {
@@ -891,7 +900,7 @@
 
     .list-row.active-slot {
       border-color: var(--accent-cyan);
-      background: rgba(14, 165, 233, 0.14);
+      background: rgba(14, 165, 233, 0.16);
     }
 
     .rank-badge {
@@ -904,20 +913,20 @@
       font-family: var(--font-mono);
       font-weight: 800;
       font-size: 12px;
-      background: rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.09);
       flex-shrink: 0;
     }
 
-    .rank-1 { background: rgba(251, 191, 36, 0.22); color: #fbbf24; }
-    .rank-2 { background: rgba(203, 213, 225, 0.22); color: #e2e8f0; }
-    .rank-3 { background: rgba(217, 119, 6, 0.22); color: #fdba74; }
+    .rank-1 { background: rgba(251, 191, 36, 0.24); color: #fbbf24; }
+    .rank-2 { background: rgba(203, 213, 225, 0.24); color: #e2e8f0; }
+    .rank-3 { background: rgba(217, 119, 6, 0.24); color: #fdba74; }
 
     /* Tabs */
     .tab-bar {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 6px;
-      background: rgba(6, 10, 22, 0.65);
+      background: rgba(6, 10, 22, 0.72);
       padding: 4px;
       border-radius: 12px;
       border: 1px solid var(--border-subtle);
@@ -937,7 +946,7 @@
     }
 
     .tab-btn.active {
-      background: rgba(56, 189, 248, 0.22);
+      background: rgba(56, 189, 248, 0.24);
       color: #ffffff;
     }
 
@@ -948,7 +957,7 @@
       left: 50%;
       transform: translateX(-50%) translateY(-24px);
       z-index: 80;
-      background: rgba(15, 23, 42, 0.95);
+      background: rgba(15, 23, 42, 0.96);
       border: 1px solid var(--border-bright);
       color: #ffffff;
       padding: 9px 16px;
@@ -982,7 +991,7 @@
     }
 
     .update-mini-btn {
-      background: rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.07);
       border: 1px solid var(--border-subtle);
       color: var(--text-muted);
       border-radius: 8px;
@@ -1025,24 +1034,36 @@
       display: inline-block;
       padding: 2px 6px;
       border-radius: 6px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       font-family: var(--font-mono);
       font-size: 10px;
       color: #e2e8f0;
     }
 
-    /* Mobile Tweaks */
-    @media (max-width: 480px) {
+    /* Mobile & Standalone App Tweaks */
+    @media (max-width: 520px) {
       .hud-pill {
-        padding: 5px 7px;
+        padding: 5px 8px;
         gap: 5px;
+        border-radius: 10px;
+      }
+      .hud-label {
+        font-size: 8.5px;
       }
       .hud-val {
-        font-size: 11.5px;
+        font-size: 12px;
       }
       .fuel-bar-wrap {
-        width: 40px;
+        width: 44px;
+      }
+      .hud-actions {
+        flex-direction: column;
+        gap: 6px;
+      }
+      .icon-btn {
+        width: 36px;
+        height: 36px;
       }
       .panel {
         border-radius: 20px;
@@ -1086,7 +1107,7 @@
       </div>
       <div class="hud-pill">
         <div>
-          <div class="hud-label">TIME / TARGET PAR</div>
+          <div class="hud-label">TIME / PAR</div>
           <div class="hud-val"><span class="hud-timer-val" id="hud-time-val">0.00s</span> <span style="color:var(--text-muted)">/</span> <span class="hud-par-tag" id="hud-par-val">16s</span></div>
         </div>
       </div>
@@ -1112,7 +1133,7 @@
       </div>
     </div>
 
-    <div class="hud-group">
+    <div class="hud-actions">
       <button class="icon-btn" id="hud-retry-btn" title="Quick Retry (R)" aria-label="Retry Level">
         <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
       </button>
@@ -1154,9 +1175,9 @@
       'use strict';
 
       /* =========================================================================
-       * 1. VERSIONING, AUTO-UPDATE & PWA ICON GENERATOR
+       * 1. VERSIONING, AUTO-UPDATE & PWA ICON + MANIFEST GENERATOR
        * ========================================================================= */
-      const APP_VERSION = '1.2.0';
+      const APP_VERSION = '1.2.1';
       const STORAGE_KEY = 'moon_lander_storage_v1';
       const LEGACY_STORAGE_KEY = 'apex_lander_storage_v1';
       const SCHEMA_VERSION = 2;
@@ -1273,6 +1294,24 @@
           const apple = document.getElementById('dynamic-apple-icon');
           if (fav) fav.href = dataUrl;
           if (apple) apple.href = dataUrl;
+
+          // Inject dynamic Web App Manifest so iOS/Android standalone mode uses native full-screen resolution
+          const manifestEl = document.getElementById('dynamic-manifest');
+          if (manifestEl) {
+            const manifestObj = {
+              name: 'Moon Lander',
+              short_name: 'Moon Lander',
+              start_url: window.location.href.split('#')[0],
+              display: 'standalone',
+              background_color: '#060913',
+              theme_color: '#060913',
+              icons: [
+                { src: dataUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+              ]
+            };
+            const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+            manifestEl.href = URL.createObjectURL(blob);
+          }
         } catch (err) {
           console.warn('App icon generation skipped:', err);
         }
@@ -2242,20 +2281,17 @@
         const sx = w / lvl.w;
         const sy = h / lvl.h;
 
-        // Sky
         const sky = g.createLinearGradient(0, 0, 0, h);
         sky.addColorStop(0, theme.skyTop);
         sky.addColorStop(1, theme.skyBottom);
         g.fillStyle = sky;
         g.fillRect(0, 0, w, h);
 
-        // Wind zones
         for (const wz of lvl.windZones) {
           g.fillStyle = wz.fy < 0 ? 'rgba(56, 189, 248, 0.24)' : 'rgba(251, 146, 60, 0.24)';
           g.fillRect(wz.x * sx, wz.y * sy, Math.max(3, wz.w * sx), Math.max(4, wz.h * sy));
         }
 
-        // Ceiling
         if (lvl.ceiling) {
           g.beginPath();
           g.moveTo(0, 0);
@@ -2269,7 +2305,6 @@
           g.stroke();
         }
 
-        // Ground
         g.beginPath();
         g.moveTo(0, h);
         for (const [x, y] of lvl.ground) g.lineTo(x * sx, y * sy);
@@ -2281,7 +2316,6 @@
         g.lineWidth = 1.5;
         g.stroke();
 
-        // Static obstacles
         g.fillStyle = theme.obstacleFill;
         g.strokeStyle = theme.obstacleStroke;
         g.lineWidth = 1;
@@ -2290,24 +2324,20 @@
           g.strokeRect(ob.x * sx, ob.y * sy, Math.max(3, ob.w * sx), Math.max(3, ob.h * sy));
         }
 
-        // Moving obstacles
         g.fillStyle = '#f43f5e';
         for (const mo of lvl.movingObstacles) {
           g.fillRect(mo.x * sx, mo.y * sy, Math.max(3, mo.w * sx), Math.max(3, mo.h * sy));
         }
 
-        // Drones
         for (const d of lvl.drones) {
           g.beginPath();
           g.arc(d.x * sx, d.y * sy, 2.8, 0, Math.PI * 2);
           g.fill();
         }
 
-        // Start Pad
         g.fillStyle = '#e2e8f0';
         g.fillRect(lvl.startPad.x * sx, lvl.startPad.y * sy - 2, Math.max(8, lvl.startPad.w * sx), 3);
 
-        // Target Pad
         const tx = lvl.targetPad.x * sx;
         const tw = Math.max(9, lvl.targetPad.w * sx);
         const ty = lvl.targetPad.y * sy;
@@ -2327,19 +2357,28 @@
       const canvas = document.getElementById('game-canvas');
       const ctx = canvas.getContext('2d');
 
-      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let dpr = Math.min(window.devicePixelRatio || 1, 3);
       let viewW = window.innerWidth;
       let viewH = window.innerHeight;
 
       function resizeCanvas() {
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        viewW = window.innerWidth;
-        viewH = window.innerHeight;
-        canvas.width = Math.floor(viewW * dpr);
-        canvas.height = Math.floor(viewH * dpr);
+        dpr = Math.min(window.devicePixelRatio || 1, 3);
+        const rect = canvas.getBoundingClientRect();
+        viewW = Math.round(rect.width) || window.innerWidth || document.documentElement.clientWidth;
+        viewH = Math.round(rect.height) || window.innerHeight || document.documentElement.clientHeight;
+        const targetW = Math.round(viewW * dpr);
+        const targetH = Math.round(viewH * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
       window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', resizeCanvas);
+      }
       resizeCanvas();
 
       const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -2514,6 +2553,7 @@
       function startLevel(idx) {
         clearTimeout(pendingScreenTimer);
         pendingScreenTimer = null;
+        resizeCanvas();
 
         const clamped = Math.max(0, Math.min(LEVELS.length - 1, idx));
         if (game.mode === 'SOLO') {
@@ -3952,11 +3992,8 @@
                       </div>
                     </div>
                   </div>
-                  <div style="text-align:right;white-space:nowrap">
-                    <div style="font-family:var(--font-mono);font-weight:800;font-size:14px;color:${rec ? '#10b981' : 'var(--text-muted)'}">
-                      ${rec ? `${rec.time.toFixed(2)}s` : '--'}
-                    </div>
-                    <div style="font-family:var(--font-mono);font-size:10px;color:#fbbf24">PAR ${lvl.parTime}s</div>
+                  <div style="font-family:var(--font-mono);font-weight:800;font-size:15px;color:${rec ? '#10b981' : 'var(--text-muted)'};white-space:nowrap">
+                    ${rec ? `${rec.time.toFixed(2)}s` : '--'}
                   </div>
                 </div>
               `;
@@ -4416,6 +4453,12 @@
         const dt = Math.min(0.033, Math.max(0.001, (now - lastFrameTime) / 1000));
         lastFrameTime = now;
 
+        // Continuously keep canvas buffer 1:1 with CSS bounding box (prevents iOS standalone stretch)
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0 && (Math.abs(rect.width - viewW) > 1 || Math.abs(rect.height - viewH) > 1)) {
+          resizeCanvas();
+        }
+
         if (game.screen === 'PLAYING') {
           updatePhysics(dt);
           updateHud();
@@ -4432,6 +4475,8 @@
       }
 
       window.addEventListener('load', () => {
+        resizeCanvas();
+        setTimeout(resizeCanvas, 150);
         generateAndInjectAppIcon();
         setScreen('TITLE');
         checkForAppUpdate(false);
