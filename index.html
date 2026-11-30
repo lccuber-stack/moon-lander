@@ -15,8 +15,8 @@
   <style>
     :root {
       --bg-deep: #060913;
-      --bg-panel: rgba(11, 17, 32, 0.88);
-      --bg-card: rgba(18, 28, 50, 0.82);
+      --bg-panel: rgba(11, 17, 32, 0.92);
+      --bg-card: rgba(18, 28, 50, 0.88);
       --border-subtle: rgba(148, 184, 255, 0.18);
       --border-bright: rgba(56, 189, 248, 0.48);
       --text-main: #f1f5f9;
@@ -96,7 +96,7 @@
     }
 
     .hud-pill {
-      background: rgba(8, 13, 25, 0.82);
+      background: rgba(8, 13, 25, 0.84);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       border: 1px solid var(--border-subtle);
@@ -182,6 +182,7 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
+      flex-shrink: 0;
       transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
     }
 
@@ -202,6 +203,7 @@
       stroke-width: 2;
       stroke-linecap: round;
       stroke-linejoin: round;
+      display: block;
     }
 
     /* Touch Controls Layer */
@@ -232,10 +234,10 @@
       width: 68px;
       height: 68px;
       border-radius: 20px;
-      background: rgba(11, 18, 34, 0.65);
+      background: rgba(11, 18, 34, 0.68);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
-      border: 1.5px solid rgba(148, 184, 255, 0.28);
+      border: 1.5px solid rgba(148, 184, 255, 0.32);
       color: #e2e8f0;
       display: flex;
       flex-direction: column;
@@ -254,21 +256,21 @@
       width: 84px;
       height: 84px;
       border-radius: 24px;
-      border-color: rgba(56, 189, 248, 0.48);
-      background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.22), rgba(11, 18, 34, 0.72));
+      border-color: rgba(56, 189, 248, 0.52);
+      background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.24), rgba(11, 18, 34, 0.75));
     }
 
     .touch-btn.active {
       transform: scale(0.93);
       border-color: var(--accent-cyan);
-      background: rgba(56, 189, 248, 0.34);
+      background: rgba(56, 189, 248, 0.36);
       box-shadow: 0 0 22px rgba(56, 189, 248, 0.45);
       color: #ffffff;
     }
 
     .touch-btn.thrust-btn.active {
       border-color: #fbbf24;
-      background: radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.45), rgba(244, 63, 94, 0.32));
+      background: radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.48), rgba(244, 63, 94, 0.34));
       box-shadow: 0 0 28px rgba(251, 191, 36, 0.55);
     }
 
@@ -291,12 +293,10 @@
       align-items: center;
       justify-content: center;
       padding: calc(var(--sat) + 12px) calc(var(--sar) + 12px) calc(var(--sab) + 12px) calc(var(--sal) + 12px);
-      background: rgba(4, 7, 16, 0.68);
+      background: rgba(4, 7, 16, 0.72);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      touch-action: pan-y;
+      overflow: hidden;
     }
 
     #ui-overlay.visible {
@@ -305,7 +305,7 @@
 
     .panel {
       width: 100%;
-      max-width: 620px;
+      max-width: 640px;
       max-height: calc(100dvh - var(--sat) - var(--sab) - 24px);
       background: var(--bg-panel);
       border: 1px solid var(--border-subtle);
@@ -323,28 +323,29 @@
     }
 
     .panel-header {
-      padding: 16px 18px 13px;
-      border-bottom: 1px solid rgba(148, 184, 255, 0.12);
+      padding: 15px 18px 13px;
+      border-bottom: 1px solid rgba(148, 184, 255, 0.14);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       flex-shrink: 0;
+      background: rgba(11, 17, 32, 0.96);
     }
 
     .panel-title-wrap {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 11px;
       min-width: 0;
     }
 
     .panel-title-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 11px;
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
       background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(99, 102, 241, 0.22));
-      border: 1px solid rgba(56, 189, 248, 0.38);
+      border: 1px solid rgba(56, 189, 248, 0.42);
       color: var(--accent-cyan);
       display: flex;
       align-items: center;
@@ -352,14 +353,21 @@
       flex-shrink: 0;
     }
 
+    .panel-title-icon svg {
+      width: 19px;
+      height: 19px;
+      display: block;
+    }
+
     .panel-title {
-      font-size: 19px;
+      font-size: 18px;
       font-weight: 800;
       letter-spacing: 0.04em;
       text-transform: uppercase;
       background: linear-gradient(135deg, #ffffff 0%, #93c5fd 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
+      line-height: 1.2;
     }
 
     .panel-subtitle {
@@ -369,13 +377,16 @@
     }
 
     .panel-body {
-      padding: 16px 18px;
+      padding: 16px 18px 20px;
       overflow-y: auto;
+      overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
       touch-action: pan-y;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
+      flex: 1 1 auto;
+      min-height: 0;
     }
 
     /* Hero Title Styling */
@@ -384,17 +395,18 @@
       flex-direction: column;
       align-items: center;
       text-align: center;
-      padding: 4px 0 2px;
+      padding: 2px 0;
       position: relative;
+      flex-shrink: 0;
     }
 
     .hero-emblem {
-      width: 58px;
-      height: 58px;
+      width: 56px;
+      height: 56px;
       border-radius: 18px;
-      background: radial-gradient(circle at 30% 25%, rgba(56, 189, 248, 0.32), rgba(15, 23, 42, 0.9));
-      border: 1.5px solid rgba(56, 189, 248, 0.5);
-      box-shadow: 0 10px 28px rgba(56, 189, 248, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      background: radial-gradient(circle at 30% 25%, rgba(56, 189, 248, 0.34), rgba(15, 23, 42, 0.92));
+      border: 1.5px solid rgba(56, 189, 248, 0.52);
+      box-shadow: 0 10px 28px rgba(56, 189, 248, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -420,11 +432,11 @@
       font-weight: 800;
       letter-spacing: 0.11em;
       text-transform: uppercase;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
 
     .hero-title {
-      font-size: clamp(28px, 7.2vw, 42px);
+      font-size: clamp(28px, 7vw, 40px);
       font-weight: 900;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -438,19 +450,20 @@
     .hero-tagline {
       color: var(--text-muted);
       font-size: 12.5px;
-      margin-top: 5px;
+      margin-top: 4px;
     }
 
     /* Selected Mission Preview Banner on Home Menu */
     .selected-mission-banner {
-      background: linear-gradient(135deg, rgba(18, 28, 52, 0.92), rgba(12, 20, 38, 0.95));
-      border: 1.5px solid rgba(56, 189, 248, 0.35);
+      background: linear-gradient(135deg, rgba(18, 28, 52, 0.94), rgba(12, 20, 38, 0.96));
+      border: 1.5px solid rgba(56, 189, 248, 0.38);
       border-radius: 16px;
       padding: 10px 12px;
       display: flex;
       align-items: center;
       gap: 12px;
       cursor: pointer;
+      flex-shrink: 0;
       transition: border-color 0.15s ease, transform 0.12s ease;
     }
 
@@ -461,7 +474,7 @@
 
     .banner-thumb-wrap {
       width: 96px;
-      height: 58px;
+      height: 56px;
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid rgba(148, 184, 255, 0.25);
@@ -491,12 +504,14 @@
       transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease, border-color 0.15s ease;
       text-decoration: none;
       min-height: 44px;
+      flex-shrink: 0;
     }
 
     .btn svg {
       width: 17px;
       height: 17px;
       flex-shrink: 0;
+      display: block;
     }
 
     .btn:active:not(:disabled) {
@@ -531,7 +546,7 @@
     }
 
     .btn-secondary {
-      background: rgba(26, 37, 63, 0.85);
+      background: rgba(26, 37, 63, 0.88);
       color: var(--text-main);
       border-color: var(--border-subtle);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -539,7 +554,7 @@
 
     .btn-secondary:hover:not(:disabled) {
       border-color: var(--accent-cyan);
-      background: rgba(34, 48, 80, 0.95);
+      background: rgba(34, 48, 80, 0.96);
     }
 
     .btn-danger {
@@ -569,12 +584,14 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 9px;
+      flex-shrink: 0;
     }
 
     .btn-grid-3 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
+      flex-shrink: 0;
     }
 
     /* Form Controls */
@@ -586,6 +603,7 @@
       display: flex;
       flex-direction: column;
       gap: 7px;
+      flex-shrink: 0;
     }
 
     .input-label-row {
@@ -603,6 +621,11 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
+    }
+
+    .label-with-icon svg {
+      width: 13px;
+      height: 13px;
     }
 
     .input-row {
@@ -650,11 +673,12 @@
       transform: translateY(0);
     }
 
-    /* Mission Select Grid with Thumbnails */
+    /* Mission Select Grid with Thumbnails (Fixed WebKit intrinsic height bug) */
     .world-section {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
+      display: block;
+      width: 100%;
+      flex-shrink: 0;
+      margin-bottom: 4px;
     }
 
     .world-header {
@@ -665,34 +689,41 @@
       font-weight: 800;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      padding: 4px 2px 2px;
-      border-bottom: 1px solid rgba(148, 184, 255, 0.1);
+      padding: 4px 2px 6px;
+      margin-bottom: 9px;
+      border-bottom: 1px solid rgba(148, 184, 255, 0.14);
     }
 
     .level-thumb-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 9px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: max-content;
+      align-items: start;
+      gap: 10px;
+      width: 100%;
     }
 
     @media (min-width: 520px) {
       .level-thumb-grid {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
       }
     }
 
     .level-card {
+      display: block;
+      width: 100%;
+      height: auto;
+      align-self: start;
       border-radius: 14px;
       background: var(--bg-card);
       border: 1.5px solid var(--border-subtle);
       overflow: hidden;
-      display: flex;
-      flex-direction: column;
       cursor: pointer;
       transition: transform 0.13s ease, border-color 0.15s ease, box-shadow 0.15s ease;
       text-align: left;
       color: var(--text-main);
       padding: 0;
+      position: relative;
     }
 
     .level-card:hover:not(.locked) {
@@ -703,20 +734,21 @@
 
     .level-card.selected {
       border-color: var(--accent-cyan);
-      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.32);
     }
 
     .level-card.locked {
-      opacity: 0.62;
+      opacity: 0.65;
       cursor: not-allowed;
     }
 
     .level-thumb-box {
       position: relative;
       width: 100%;
-      aspect-ratio: 16 / 9;
+      height: 82px;
       background: #050811;
       overflow: hidden;
+      border-bottom: 1px solid rgba(148, 184, 255, 0.1);
     }
 
     .level-thumb-box canvas {
@@ -729,32 +761,33 @@
       position: absolute;
       top: 6px;
       left: 6px;
-      background: rgba(6, 10, 22, 0.82);
-      backdrop-filter: blur(4px);
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(6, 10, 22, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 7px;
       padding: 2px 6px;
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 800;
       color: #ffffff;
+      line-height: 1.2;
     }
 
     .level-stars-pill {
       position: absolute;
       top: 6px;
       right: 6px;
-      background: rgba(6, 10, 22, 0.82);
+      background: rgba(6, 10, 22, 0.85);
       border-radius: 7px;
       padding: 2px 5px;
       font-size: 10px;
       letter-spacing: 1px;
+      line-height: 1.2;
     }
 
     .lock-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(6, 9, 19, 0.72);
+      background: rgba(6, 9, 19, 0.74);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -766,18 +799,21 @@
     }
 
     .level-card-meta {
-      padding: 7px 9px 8px;
+      padding: 8px 9px 9px;
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 4px;
+      background: rgba(15, 23, 42, 0.65);
     }
 
     .level-card-title {
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 800;
+      color: #f8fafc;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      line-height: 1.25;
     }
 
     .level-card-time {
@@ -788,16 +824,18 @@
       align-items: center;
       justify-content: space-between;
       gap: 4px;
+      line-height: 1.2;
     }
 
     .star-on { color: #fbbf24; }
-    .star-off { color: rgba(148, 163, 184, 0.3); }
+    .star-off { color: rgba(148, 163, 184, 0.35); }
 
     /* Stat Grid (Mission Results) */
     .stat-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 8px;
+      flex-shrink: 0;
     }
 
     .stat-box {
@@ -820,7 +858,7 @@
 
     .stat-box-val {
       font-family: var(--font-mono);
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 800;
       color: #ffffff;
     }
@@ -835,11 +873,12 @@
       border-radius: 14px;
       background: var(--bg-card);
       border: 1px solid var(--border-subtle);
+      flex-shrink: 0;
     }
 
     .list-row.active-slot {
       border-color: var(--accent-cyan);
-      background: rgba(14, 165, 233, 0.12);
+      background: rgba(14, 165, 233, 0.14);
     }
 
     .rank-badge {
@@ -869,6 +908,7 @@
       padding: 4px;
       border-radius: 12px;
       border: 1px solid var(--border-subtle);
+      flex-shrink: 0;
     }
 
     .tab-btn {
@@ -965,6 +1005,7 @@
       font-size: 11px;
       color: var(--text-muted);
       padding: 2px 0;
+      flex-shrink: 0;
     }
 
     .kbd {
@@ -985,7 +1026,7 @@
         gap: 5px;
       }
       .fuel-bar-wrap {
-        width: 46px;
+        width: 44px;
       }
       .hud-hide-xs {
         display: none;
@@ -994,10 +1035,10 @@
         border-radius: 20px;
       }
       .panel-header {
-        padding: 13px 15px 11px;
+        padding: 13px 14px 11px;
       }
       .panel-body {
-        padding: 13px 15px;
+        padding: 13px 14px 18px;
       }
       .touch-btn {
         width: 64px;
@@ -1010,6 +1051,9 @@
       .banner-thumb-wrap {
         width: 82px;
         height: 50px;
+      }
+      .level-thumb-box {
+        height: 74px;
       }
     }
   </style>
@@ -1099,13 +1143,13 @@
       /* =========================================================================
        * 1. VERSIONING, AUTO-UPDATE & PWA ICON GENERATOR
        * ========================================================================= */
-      const APP_VERSION = '1.1.0';
+      const APP_VERSION = '1.1.1';
       const STORAGE_KEY = 'moon_lander_storage_v1';
       const LEGACY_STORAGE_KEY = 'apex_lander_storage_v1';
       const SCHEMA_VERSION = 2;
 
       const BASE_LEVEL_COUNT = 20;
-      const BONUS_UNLOCK_COST = 450; // Credits to unlock all 10 bonus missions (or unlock via 30 stars)
+      const BONUS_UNLOCK_COST = 450;
       const BONUS_UNLOCK_STARS = 24;
 
       const SVG = {
@@ -1493,10 +1537,10 @@
           id,
           pilotName: name,
           selectedLevel: 1,
-          bonusUnlocked: false, // Unlocks levels 21..30
+          bonusUnlocked: false,
           credits: 0,
           totalScore: 0,
-          levelRecords: {}, // { [levelId]: { stars: 0-3, bestScore: 0, bestTime: null } }
+          levelRecords: {},
           upgrades: {
             thruster: 0,
             gyro: 0,
@@ -1524,7 +1568,7 @@
             { name: 'VALENTINA', score: 12400, mode: 'SOLO', level: 7, date: '2026-01-01' },
             { name: 'ARTEMIS', score: 6800, mode: 'SOLO', level: 4, date: '2026-01-01' }
           ],
-          levelBestTimes: {} // { [levelId]: { time: 11.42, name: 'ARMSTRONG', date: '2026-01-01' } }
+          levelBestTimes: {}
         };
       }
 
@@ -1586,11 +1630,6 @@
       function isLevelUnlocked(lvlId, slot = getActiveSlot()) {
         if (lvlId <= BASE_LEVEL_COUNT) return true;
         return !!slot.bonusUnlocked || getTotalStars(slot) >= BONUS_UNLOCK_STARS;
-      }
-
-      function formatTime(sec) {
-        if (typeof sec !== 'number' || !isFinite(sec) || sec <= 0) return '--';
-        return `${sec.toFixed(2)}s`;
       }
 
       function recordLevelTime(levelId, pilotName, elapsedSec) {
@@ -2064,7 +2103,7 @@
           pickups: [{ x: 580, y: 600, type: 'fuel' }, { x: 840, y: 620, type: 'core' }, { x: 1235, y: 380, type: 'fuel' }]
         }),
         buildLevel({
-          id: 25, name: 'Sentinel Nest', subtitle: 'BONUS 5 — Six synchronized hunter drones guard the valley',
+          id: 25, name: 'Sentinel Nest', subtitle: 'BONUS 5 — Synchronized hunter drones guard the valley',
           theme: 'solar', w: 2050, h: 920, parTime: 36,
           startPad: { x: 90, y: 600, w: 94 },
           targetPad: { x: 1830, y: 580, w: 88 },
@@ -2199,7 +2238,7 @@
 
         // Wind zones
         for (const wz of lvl.windZones) {
-          g.fillStyle = wz.fy < 0 ? 'rgba(56, 189, 248, 0.22)' : 'rgba(251, 146, 60, 0.22)';
+          g.fillStyle = wz.fy < 0 ? 'rgba(56, 189, 248, 0.24)' : 'rgba(251, 146, 60, 0.24)';
           g.fillRect(wz.x * sx, wz.y * sy, Math.max(3, wz.w * sx), Math.max(4, wz.h * sy));
         }
 
@@ -2226,7 +2265,7 @@
         g.fillStyle = theme.groundFill;
         g.fill();
         g.strokeStyle = theme.groundStroke;
-        g.lineWidth = 1.4;
+        g.lineWidth = 1.5;
         g.stroke();
 
         // Static obstacles
@@ -2251,11 +2290,11 @@
           g.fill();
         }
 
-        // Start Pad (Amber/White marker)
+        // Start Pad
         g.fillStyle = '#e2e8f0';
         g.fillRect(lvl.startPad.x * sx, lvl.startPad.y * sy - 2, Math.max(8, lvl.startPad.w * sx), 3);
 
-        // Target Pad (Glowing Emerald/Cyan marker + vertical beacon)
+        // Target Pad
         const tx = lvl.targetPad.x * sx;
         const tw = Math.max(9, lvl.targetPad.w * sx);
         const ty = lvl.targetPad.y * sy;
@@ -2318,7 +2357,7 @@
         debris: [],
         stars: [],
         lastResult: null,
-        hsTab: 'TIMES', // 'TIMES' (per-level fastest time) or 'OVERALL'
+        hsTab: 'TIMES',
         multi: {
           players: [
             { name: 'PILOT 1', score: 0, attempts: 0, landed: false, lastLevelScore: 0 },
@@ -2682,7 +2721,6 @@
           slot.totalScore = Object.values(slot.levelRecords).reduce((acc, r) => acc + (r.bestScore || 0), 0);
           slot.credits += creditsEarned;
 
-          // Auto-unlock bonus worlds if star threshold reached
           if (!slot.bonusUnlocked && getTotalStars(slot) >= BONUS_UNLOCK_STARS) {
             slot.bonusUnlocked = true;
             showToast('BONUS SECTOR (MISSIONS 21–30) UNLOCKED!', 3200);
@@ -3551,7 +3589,6 @@
         const slot = getActiveSlot();
 
         if (screen === 'TITLE') {
-          // Ensure selected level is valid & unlocked
           if (!isLevelUnlocked(slot.selectedLevel, slot)) {
             slot.selectedLevel = 1;
           }
@@ -3584,13 +3621,13 @@
                   </div>
                   <div class="hero-badge">${bonusOpen ? '30 MISSIONS UNLOCKED' : '20 MISSIONS + 10 BONUS'} • 5 WORLDS</div>
                   <div class="hero-title">MOON LANDER</div>
-                  <div class="hero-tagline">Precision thrust, gravity mastery &amp; speedrun records.</div>
+                  <div class="hero-tagline">Precision thrust, gravity mastery & speedrun records.</div>
                 </div>
 
                 <!-- Selected Mission Mini-Map Banner -->
-                <div class="selected-mission-banner" id="banner-choose-mission" title="Click to browse all missions">
+                <div class="selected-mission-banner" id="banner-choose-mission" role="button" tabindex="0" title="Click to browse all missions">
                   <div class="banner-thumb-wrap">
-                    <canvas id="title-mission-thumb" width="192" height="116"></canvas>
+                    <canvas id="title-mission-thumb" width="192" height="112"></canvas>
                   </div>
                   <div style="flex:1;min-width:0">
                     <div style="font-size:10px;font-weight:800;letter-spacing:0.09em;color:var(--accent-cyan);text-transform:uppercase">
@@ -3687,7 +3724,7 @@
           ];
 
           const unlockBannerHtml = !bonusUnlocked ? `
-            <div class="input-card" style="border-color:rgba(251,191,36,0.45);background:linear-gradient(135deg, rgba(45,24,8,0.85), rgba(18,28,50,0.9))">
+            <div class="input-card" style="border-color:rgba(251,191,36,0.45);background:linear-gradient(135deg, rgba(45,24,8,0.88), rgba(18,28,50,0.92))">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
                 <div>
                   <div style="font-size:12px;font-weight:800;color:#fbbf24">LOCKED: 10 BONUS MISSIONS (LVL 21–30)</div>
@@ -3711,7 +3748,7 @@
               const bestT = store.levelBestTimes[id];
               const starsHtml = [1,2,3].map(n => `<span class="${n <= rec.stars ? 'star-on' : 'star-off'}">★</span>`).join('');
               return `
-                <button class="level-card ${unlocked ? '' : 'locked'} ${id === slot.selectedLevel ? 'selected' : ''}" data-lvl="${id}" ${unlocked ? '' : 'disabled'}>
+                <div class="level-card ${unlocked ? '' : 'locked'} ${id === slot.selectedLevel ? 'selected' : ''}" data-lvl="${id}" role="button" tabindex="${unlocked ? '0' : '-1'}" aria-disabled="${!unlocked}">
                   <div class="level-thumb-box">
                     <canvas id="thumb-lvl-${id}" width="192" height="108"></canvas>
                     <span class="level-num-pill">#${id}</span>
@@ -3725,7 +3762,7 @@
                       <span style="color:var(--text-muted);font-size:9.5px">${bestT ? escapeHtml(bestT.name) : `PAR ${lvl.parTime}s`}</span>
                     </div>
                   </div>
-                </button>
+                </div>
               `;
             }).join('');
 
@@ -3759,7 +3796,6 @@
             </div>
           `;
 
-          // Render mini-map thumbnails onto every level card canvas
           LEVELS.forEach(lvl => {
             drawLevelThumbnail(document.getElementById(`thumb-lvl-${lvl.id}`), lvl);
           });
@@ -3779,11 +3815,18 @@
           }
 
           document.getElementById('btn-back-title').addEventListener('click', () => { sound.playClick(); setScreen('TITLE'); });
-          overlay.querySelectorAll('.level-card:not(.locked)').forEach(btn => {
-            btn.addEventListener('click', () => {
+          overlay.querySelectorAll('.level-card:not(.locked)').forEach(card => {
+            const launchCard = () => {
               sound.playClick();
               game.mode = 'SOLO';
-              startLevel(Number(btn.dataset.lvl) - 1);
+              startLevel(Number(card.dataset.lvl) - 1);
+            };
+            card.addEventListener('click', launchCard);
+            card.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                launchCard();
+              }
             });
           });
         }
@@ -3918,8 +3961,8 @@
                 <div class="panel-title-wrap">
                   <div class="panel-title-icon">${SVG.trophy}</div>
                   <div>
-                    <div class="panel-title">High Scores &amp; Times</div>
-                    <div class="panel-subtitle">Fastest touchdown times per mission &amp; overall points</div>
+                    <div class="panel-title">High Scores & Times</div>
+                    <div class="panel-subtitle">Fastest touchdown times per mission & overall points</div>
                   </div>
                 </div>
                 <button class="btn btn-secondary btn-sm" id="btn-back-title">Back</button>
