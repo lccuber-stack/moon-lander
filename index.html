@@ -127,7 +127,11 @@
 
     .hud-timer-val {
       color: #38bdf8;
-      min-width: 54px;
+    }
+
+    .hud-par-tag {
+      color: #fbbf24;
+      font-weight: 800;
     }
 
     .fuel-bar-wrap {
@@ -673,7 +677,7 @@
       transform: translateY(0);
     }
 
-    /* Mission Select Grid with Thumbnails (Fixed WebKit intrinsic height bug) */
+    /* Mission Select Grid with Thumbnails */
     .world-section {
       display: block;
       width: 100%;
@@ -824,6 +828,15 @@
       align-items: center;
       justify-content: space-between;
       gap: 4px;
+      line-height: 1.2;
+    }
+
+    .level-card-holder {
+      font-size: 9.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       line-height: 1.2;
     }
 
@@ -1025,11 +1038,11 @@
         padding: 5px 7px;
         gap: 5px;
       }
-      .fuel-bar-wrap {
-        width: 44px;
+      .hud-val {
+        font-size: 11.5px;
       }
-      .hud-hide-xs {
-        display: none;
+      .fuel-bar-wrap {
+        width: 40px;
       }
       .panel {
         border-radius: 20px;
@@ -1073,8 +1086,8 @@
       </div>
       <div class="hud-pill">
         <div>
-          <div class="hud-label">TIME</div>
-          <div class="hud-val hud-timer-val" id="hud-time-val">0.00s</div>
+          <div class="hud-label">TIME / TARGET PAR</div>
+          <div class="hud-val"><span class="hud-timer-val" id="hud-time-val">0.00s</span> <span style="color:var(--text-muted)">/</span> <span class="hud-par-tag" id="hud-par-val">16s</span></div>
         </div>
       </div>
       <div class="hud-pill">
@@ -1091,9 +1104,9 @@
           <div class="hud-val" id="hud-vel-val">0 | 0°</div>
         </div>
       </div>
-      <div class="hud-pill hud-hide-xs">
+      <div class="hud-pill">
         <div>
-          <div class="hud-label">RECORD</div>
+          <div class="hud-label">BEST</div>
           <div class="hud-val" id="hud-best-time-val">--</div>
         </div>
       </div>
@@ -1143,7 +1156,7 @@
       /* =========================================================================
        * 1. VERSIONING, AUTO-UPDATE & PWA ICON GENERATOR
        * ========================================================================= */
-      const APP_VERSION = '1.1.1';
+      const APP_VERSION = '1.2.0';
       const STORAGE_KEY = 'moon_lander_storage_v1';
       const LEGACY_STORAGE_KEY = 'apex_lander_storage_v1';
       const SCHEMA_VERSION = 2;
@@ -2704,6 +2717,7 @@
           coreBonus,
           creditsEarned,
           finalTime,
+          parTime: lvl.parTime,
           isNewTimeRecord,
           bestTime: bestEntry ? bestEntry.time : finalTime,
           bestHolder: bestEntry ? bestEntry.name : activePilot,
@@ -3509,6 +3523,7 @@
         document.getElementById('hud-pilot-label').textContent = pilotName;
         document.getElementById('hud-level-val').textContent = `LVL ${lvl.id}/${LEVELS.length}`;
         document.getElementById('hud-time-val').textContent = `${game.levelTime.toFixed(2)}s`;
+        document.getElementById('hud-par-val').textContent = `${lvl.parTime}s`;
 
         const fuelPct = Math.round((l.fuel / l.maxFuel) * 100);
         const fill = document.getElementById('hud-fuel-fill');
@@ -3636,8 +3651,9 @@
                     <div style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
                       ${escapeHtml(selLvl.name)}
                     </div>
-                    <div style="font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:8px;margin-top:2px">
-                      <span>Best Time: <strong style="color:#fbbf24;font-family:var(--font-mono)">${bestRec ? `${bestRec.time.toFixed(2)}s (${escapeHtml(bestRec.name)})` : 'NONE'}</strong></span>
+                    <div style="font-size:11px;color:var(--text-muted);display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:2px">
+                      <span>Par: <strong style="color:#fbbf24;font-family:var(--font-mono)">${selLvl.parTime}s</strong></span>
+                      <span>Best: <strong style="color:#10b981;font-family:var(--font-mono)">${bestRec ? `${bestRec.time.toFixed(2)}s (${escapeHtml(bestRec.name)})` : 'NONE'}</strong></span>
                     </div>
                   </div>
                   <div style="color:var(--accent-cyan);font-size:11px;font-weight:800;white-space:nowrap">CHANGE ›</div>
@@ -3759,8 +3775,9 @@
                     <div class="level-card-title">${escapeHtml(lvl.name)}</div>
                     <div class="level-card-time">
                       <span>${bestT ? `⏱ ${bestT.time.toFixed(2)}s` : '⏱ --'}</span>
-                      <span style="color:var(--text-muted);font-size:9.5px">${bestT ? escapeHtml(bestT.name) : `PAR ${lvl.parTime}s`}</span>
+                      <span style="color:#fbbf24;font-size:9.5px">PAR ${lvl.parTime}s</span>
                     </div>
+                    ${bestT ? `<div class="level-card-holder">Record: ${escapeHtml(bestT.name)}</div>` : ''}
                   </div>
                 </div>
               `;
@@ -3929,11 +3946,17 @@
                     <span class="rank-badge" style="color:${THEMES[lvl.theme].badgeColor}">#${lvl.id}</span>
                     <div style="min-width:0">
                       <div style="font-weight:800;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(lvl.name)}</div>
-                      <div style="font-size:11px;color:var(--text-muted)">${rec ? `Pilot: <strong>${escapeHtml(rec.name)}</strong> • ${escapeHtml(rec.date || '')}` : `Target Par: ${lvl.parTime}s`}</div>
+                      <div style="font-size:11px;color:var(--text-muted)">
+                        <span style="color:#fbbf24;font-family:var(--font-mono);font-weight:700">PAR ${lvl.parTime}s</span>
+                        ${rec ? ` • Pilot: <strong>${escapeHtml(rec.name)}</strong> (${escapeHtml(rec.date || '')})` : ' • No record yet'}
+                      </div>
                     </div>
                   </div>
-                  <div style="font-family:var(--font-mono);font-weight:800;font-size:14px;color:${rec ? '#10b981' : 'var(--text-muted)'};white-space:nowrap">
-                    ${rec ? `${rec.time.toFixed(2)}s` : '--'}
+                  <div style="text-align:right;white-space:nowrap">
+                    <div style="font-family:var(--font-mono);font-weight:800;font-size:14px;color:${rec ? '#10b981' : 'var(--text-muted)'}">
+                      ${rec ? `${rec.time.toFixed(2)}s` : '--'}
+                    </div>
+                    <div style="font-family:var(--font-mono);font-size:10px;color:#fbbf24">PAR ${lvl.parTime}s</div>
                   </div>
                 </div>
               `;
@@ -3962,7 +3985,7 @@
                   <div class="panel-title-icon">${SVG.trophy}</div>
                   <div>
                     <div class="panel-title">High Scores & Times</div>
-                    <div class="panel-subtitle">Fastest touchdown times per mission & overall points</div>
+                    <div class="panel-subtitle">Fastest touchdown times vs Target Par & overall points</div>
                   </div>
                 </div>
                 <button class="btn btn-secondary btn-sm" id="btn-back-title">Back</button>
@@ -4199,7 +4222,7 @@
               <div class="panel-header">
                 <div>
                   <div class="panel-title">Next Pilot Ready</div>
-                  <div class="panel-subtitle">Round ${mp.currentRound + 1}/${mp.roundsCount} • Mission ${lvl.id}: ${escapeHtml(lvl.name)}</div>
+                  <div class="panel-subtitle">Round ${mp.currentRound + 1}/${mp.roundsCount} • Mission ${lvl.id}: ${escapeHtml(lvl.name)} (Par ${lvl.parTime}s)</div>
                 </div>
                 <button class="btn btn-secondary btn-sm" id="btn-quit-mp">Exit</button>
               </div>
@@ -4267,7 +4290,7 @@
               <div class="panel-header">
                 <div>
                   <div class="panel-title">Paused</div>
-                  <div class="panel-subtitle">Mission ${lvl.id}: ${escapeHtml(lvl.name)} • Time: ${game.levelTime.toFixed(2)}s</div>
+                  <div class="panel-subtitle">Mission ${lvl.id}: ${escapeHtml(lvl.name)} • Time: ${game.levelTime.toFixed(2)}s / Par ${lvl.parTime}s</div>
                 </div>
                 <button class="icon-btn" id="menu-mute-btn" aria-label="Toggle Sound"></button>
               </div>
@@ -4308,7 +4331,7 @@
                 <div class="input-card" style="border-color:rgba(244,63,94,0.4);text-align:center">
                   <div style="font-size:16px;font-weight:800;color:#fda4af">${escapeHtml(r.reason)}</div>
                   <div style="font-size:12px;color:var(--text-muted);margin-top:4px">
-                    Flight Time: ${(r.timeSec || 0).toFixed(2)}s • Impact Speed: ${r.speed} • Tilt: ${r.angleDeg}°
+                    Flight Time: ${(r.timeSec || 0).toFixed(2)}s (Par ${lvl.parTime}s) • Speed: ${r.speed} • Tilt: ${r.angleDeg}°
                   </div>
                 </div>
                 <button class="btn btn-primary" id="btn-retry-crash">RETRY MISSION (R)</button>
@@ -4346,14 +4369,15 @@
                     ${SVG.clock} FINAL TIME: ${r.finalTime.toFixed(2)}s ${r.isNewTimeRecord ? '★ NEW RECORD!' : ''}
                   </div>
                   <div style="font-size:11px;color:var(--text-muted);margin-top:4px">
-                    Mission Best Time: <strong style="color:#e2e8f0;font-family:var(--font-mono)">${r.bestTime.toFixed(2)}s</strong> (${escapeHtml(r.bestHolder)})
+                    Target Par: <strong style="color:#fbbf24;font-family:var(--font-mono)">${lvl.parTime}s</strong> •
+                    Mission Best: <strong style="color:#e2e8f0;font-family:var(--font-mono)">${r.bestTime.toFixed(2)}s</strong> (${escapeHtml(r.bestHolder)})
                   </div>
                   <div style="font-family:var(--font-mono);font-size:22px;font-weight:900;color:#38bdf8;margin-top:6px">${r.totalLevelScore.toLocaleString()} PTS</div>
                   <div style="font-size:12px;color:#fbbf24;font-weight:700">+${r.creditsEarned} CREDITS EARNED</div>
                 </div>
 
                 <div class="stat-grid">
-                  <div class="stat-box"><span class="stat-box-label">Final Time</span><span class="stat-box-val">${r.finalTime.toFixed(2)}s (+${r.timeBonus})</span></div>
+                  <div class="stat-box"><span class="stat-box-label">Final Time (Par ${lvl.parTime}s)</span><span class="stat-box-val">${r.finalTime.toFixed(2)}s (+${r.timeBonus})</span></div>
                   <div class="stat-box"><span class="stat-box-label">Fuel Left</span><span class="stat-box-val">${r.fuelLeftPct}% (+${r.fuelBonus})</span></div>
                   <div class="stat-box"><span class="stat-box-label">Precision</span><span class="stat-box-val">+${r.precisionBonus}</span></div>
                   <div class="stat-box"><span class="stat-box-label">Data Cores</span><span class="stat-box-val">+${r.coreBonus}</span></div>
